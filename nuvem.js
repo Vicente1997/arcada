@@ -1,15 +1,17 @@
-// Arcada — ligação ao OneDrive (Microsoft Graph).
-// Login: OAuth 2.0 com PKCE, sem servidor. Permissão pedida: só a pasta da app (Apps/Arcada).
+// Arcada — ligação ao Dropbox (API v2).
+// Login: OAuth 2.0 com PKCE, sem servidor e sem segredo. A app só vê a sua pasta (Apps/Arcada).
+// Os itens devolvidos são normalizados: {id, name, size, eTag, file, caminho}
+//   caminho = relativo à pasta da app, ex. "snes/Jogo.sfc".
 
 const Nuvem = (() => {
-  const AUTH = 'https://login.microsoftonline.com/consumers/oauth2/v2.0';
-  const SCOPE = 'Files.ReadWrite.AppFolder offline_access';
   const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
-  const GRAPH_TESTE = LOCAL ? lerLS('arcada.teste.graph') : null;   // servidor simulado, só em testes locais
-  const GRAPH = GRAPH_TESTE || 'https://graph.microsoft.com/v1.0';
+  const TESTE = LOCAL ? lerLS('arcada.teste.api') : null;   // servidor simulado, só em testes locais
+  const AUTH = 'https://www.dropbox.com/oauth2/authorize';
+  const API = TESTE || 'https://api.dropboxapi.com';
+  const CONTEUDO = TESTE || 'https://content.dropboxapi.com';
   const REDIRECT = location.origin + location.pathname.replace(/[^/]*$/, '');
-  const PEDACO = 320 * 1024 * 16;      // 5 MiB (múltiplo de 320 KiB, exigido pelo OneDrive)
-  const LIMITE_SIMPLES = 4 * 1024 * 1024;
+  const PEDACO = 8 * 1024 * 1024;      // envio em pedaços de 8 MiB para ficheiros grandes
+  const WEB = 'https://www.dropbox.com/home/Apps';
 
   function lerLS(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function gravarLS(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
@@ -19,45 +21,47 @@ const Nuvem = (() => {
   const aleatorio = (n = 32) => { const a = new Uint8Array(n); crypto.getRandomValues(a); return b64url(a); };
   const tokens = () => { try { return JSON.parse(lerLS('arcada.tokens') || 'null'); } catch (e) { return null; } };
 
-  const configurado = () => !!(ONEDRIVE_CLIENT_ID || GRAPH_TESTE);
+  const configurado = () => !!(DROPBOX_APP_KEY || TESTE);
   const ligado = () => !!tokens();
 
   async function entrar() {
-    if (!ONEDRIVE_CLIENT_ID) throw new Error('Falta o ONEDRIVE_CLIENT_ID em config.js');
+    if (!DROPBOX_APP_KEY) throw new Error('Falta a DROPBOX_APP_KEY em config.js');
     const verifier = aleatorio(48), state = aleatorio(16);
     const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
     gravarLS('arcada.pkce', JSON.stringify({ verifier, state }));
     const p = new URLSearchParams({
-      client_id: ONEDRIVE_CLIENT_ID, response_type: 'code', redirect_uri: REDIRECT, scope: SCOPE,
-      code_challenge: challenge, code_challenge_method: 'S256', state, response_mode: 'query',
+      client_id: DROPBOX_APP_KEY, response_type: 'code', redirect_uri: REDIRECT, token_access_type: 'offline',
+      code_challenge: challenge, code_challenge_method: 'S256', state,
     });
-    location.assign(AUTH + '/authorize?' + p);
+    location.assign(AUTH + '?' + p);
   }
 
   function sair() {
+    const t = tokens();
+    if (t && !TESTE) fetch(API + '/2/auth/token/revoke', { method: 'POST', headers: { Authorization: 'Bearer ' + t.access } }).catch(() => {});
     gravarLS('arcada.tokens', null);
     gravarLS('arcada.pastasOK', null);
   }
 
   async function pedirToken(params) {
-    const r = await fetch(AUTH + '/token', {
+    const r = await fetch(API + '/oauth2/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ client_id: ONEDRIVE_CLIENT_ID, scope: SCOPE, ...params }),
+      body: new URLSearchParams({ client_id: DROPBOX_APP_KEY, ...params }),
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { const e = new Error(d.error_description || d.error || 'Falha no login'); e.codigo = d.error; throw e; }
     gravarLS('arcada.tokens', JSON.stringify({
-      access: d.access_token, refresh: d.refresh_token || tokens()?.refresh, expira: Date.now() + (d.expires_in - 120) * 1000,
+      access: d.access_token, refresh: d.refresh_token || tokens()?.refresh, expira: Date.now() + ((d.expires_in || 14400) - 120) * 1000,
     }));
   }
 
-  // Chamar ao abrir a app: trata o regresso do login da Microsoft (?code=...).
+  // Chamar ao abrir a app: trata o regresso do login do Dropbox (?code=...).
   async function tratarRetorno() {
     const q = new URLSearchParams(location.search);
     if (!q.has('code') && !q.has('error')) return false;
     history.replaceState(null, '', REDIRECT);
-    if (q.get('error')) throw new Error(q.get('error_description') || q.get('error'));
+    if (q.get('error')) throw new Error(q.get('error') === 'access_denied' ? 'Não deste acesso ao Dropbox.' : (q.get('error_description') || q.get('error')));
     const pk = JSON.parse(lerLS('arcada.pkce') || 'null');
     gravarLS('arcada.pkce', null);
     if (!pk || pk.state !== q.get('state')) throw new Error('O login não foi reconhecido. Tenta outra vez.');
@@ -68,7 +72,7 @@ const Nuvem = (() => {
   async function token(forcar) {
     const t = tokens();
     if (!t) throw erroSessao();
-    if (GRAPH_TESTE) return t.access;
+    if (TESTE) return t.access;
     if (!forcar && t.expira > Date.now()) return t.access;
     if (!t.refresh) throw erroSessao();
     try {
@@ -79,65 +83,84 @@ const Nuvem = (() => {
     }
     return tokens().access;
   }
-  function erroSessao() { const e = new Error('Sessão do OneDrive expirada'); e.sessao = true; return e; }
+  function erroSessao() { const e = new Error('Sessão do Dropbox expirada'); e.sessao = true; return e; }
 
-  // ---------- Pedidos ao Graph ----------
-  async function g(caminho, opts = {}, tentativa = 0) {
-    const r = await fetch(caminho.startsWith('http') ? caminho : GRAPH + caminho, {
-      ...opts, headers: { Authorization: 'Bearer ' + await token(tentativa === 1), ...(opts.headers || {}) },
-    });
-    if (r.status === 401 && tentativa === 0) return g(caminho, opts, 1);
+  // ---------- Pedidos ----------
+  // O cabeçalho Dropbox-API-Arg só aceita ASCII: escapar acentos e afins como \uXXXX.
+  const arg = o => JSON.stringify(o).replace(/[\u007f-￿]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+  // "snes/Jogo.sfc" -> "/snes/Jogo.sfc"; ids ("id:...") passam como estão.
+  const p = c => !c ? '' : c.startsWith('id:') ? c : '/' + c.replace(/^\/+/, '');
+
+  async function pedido(url, opts = {}, tentativa = 0) {
+    const r = await fetch(url, { ...opts, headers: { Authorization: 'Bearer ' + await token(tentativa === 1), ...(opts.headers || {}) } });
+    if (r.status === 401 && tentativa === 0) return pedido(url, opts, 1);
     if ((r.status === 429 || r.status === 503) && tentativa < 3) {
       await new Promise(ok => setTimeout(ok, (+r.headers.get('Retry-After') || 2) * 1000));
-      return g(caminho, opts, tentativa + 1);
+      return pedido(url, opts, tentativa + 1);
     }
     return r;
   }
-  async function gJSON(caminho, opts) {
-    const r = await g(caminho, opts);
-    if (r.status === 404) return null;
-    if (!r.ok) throw new Error(`OneDrive respondeu ${r.status}`);
-    return r.status === 204 ? {} : r.json();
+  async function erroDe(r) {
+    const d = await r.json().catch(() => ({}));
+    const e = new Error(`O Dropbox respondeu ${r.status}${d.error_summary ? ' (' + d.error_summary + ')' : ''}`);
+    e.resumo = d.error_summary || ''; e.status = r.status;
+    if (/insufficient_space/.test(e.resumo)) e.message = 'O teu Dropbox está cheio';
+    return e;
+  }
+  const naoExiste = e => e.status === 409 && /not_found/.test(e.resumo);
+
+  // Chamada RPC (JSON -> JSON). Devolve null se o caminho não existir.
+  async function rpc(rota, corpo) {
+    const r = await pedido(API + '/2/' + rota, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo ?? null),
+    });
+    if (r.ok) return r.json();
+    const e = await erroDe(r);
+    if (naoExiste(e)) return null;
+    throw e;
   }
 
-  // Caminho dentro da pasta da app: "snes/Jogo.sfc" -> /me/drive/special/approot:/snes/Jogo.sfc:
-  const raiz = p => '/me/drive/special/approot' + (p ? ':/' + p.split('/').map(encodeURIComponent).join('/') + ':' : '');
+  const norm = m => m && ({
+    id: m.id, name: m.name, size: m.size || 0, eTag: m.rev || null, file: m['.tag'] ? m['.tag'] === 'file' : 'rev' in m,
+    caminho: (m.path_display || '').replace(/^\//, ''),
+  });
 
   async function prepararPastas(nomes) {
     if (lerLS('arcada.pastasOK') === nomes.join(',')) return;
-    await gJSON(raiz());
     await Promise.all(nomes.map(async nome => {
-      const r = await g(raiz() + '/children', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: nome, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' }),
+      const r = await pedido(API + '/2/files/create_folder_v2', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: p(nome), autorename: false }),
       });
-      if (!r.ok && r.status !== 409) throw new Error(`Não consegui criar a pasta ${nome} (${r.status})`);
+      if (r.ok) return;
+      const e = await erroDe(r);
+      if (!(e.status === 409 && /conflict/.test(e.resumo))) throw e;
     }));
     gravarLS('arcada.pastasOK', nomes.join(','));
   }
 
   async function listar(pasta) {
-    let url = raiz(pasta) + '/children?$top=999';
+    let d = await rpc('files/list_folder', { path: p(pasta), limit: 2000 });
     const itens = [];
-    while (url) {
-      const d = await gJSON(url);
-      if (!d) break;
-      itens.push(...(d.value || []));
-      url = d['@odata.nextLink'] || null;
+    while (d) {
+      itens.push(...d.entries.filter(e => e['.tag'] !== 'deleted').map(norm));
+      d = d.has_more ? await rpc('files/list_folder/continue', { cursor: d.cursor }) : null;
     }
     return itens;
   }
 
-  const item = caminho => gJSON(raiz(caminho));
-  const itemPorId = id => gJSON('/me/drive/items/' + encodeURIComponent(id));
-  const pastaRaiz = () => gJSON(raiz());
+  const item = async caminho => norm(await rpc('files/get_metadata', { path: p(caminho) }));
+  const itemPorId = id => item(id);
+  const link = async id => (await rpc('files/get_temporary_link', { path: p(id) }))?.link || null;   // válido 4 horas
 
-  // Descarrega um item (objeto do Graph) com progresso. Devolve Blob.
+  // Descarrega um item normalizado (ou um caminho) com progresso. Devolve Blob, ou null se não existir.
   async function descarregarItem(it, progresso) {
-    let url = it['@microsoft.graph.downloadUrl'];
-    if (!url) url = (await itemPorId(it.id))['@microsoft.graph.downloadUrl'];
-    const r = await fetch(url);
-    if (!r.ok) throw new Error(`Falha ao descarregar (${r.status})`);
+    const alvo = typeof it === 'string' ? p(it) : (it.id || p(it.caminho));
+    const r = await pedido(CONTEUDO + '/2/files/download', { method: 'POST', headers: { 'Dropbox-API-Arg': arg({ path: alvo }) } });
+    if (!r.ok) {
+      const e = await erroDe(r);
+      if (naoExiste(e)) return null;
+      throw e;
+    }
     const total = +r.headers.get('Content-Length') || it.size || 0;
     if (!r.body || !progresso) return r.blob();
     const leitor = r.body.getReader();
@@ -150,45 +173,46 @@ const Nuvem = (() => {
     }
     return new Blob(partes);
   }
+  const descarregar = (caminho, progresso) => descarregarItem(caminho, progresso);
 
-  async function descarregar(caminho, progresso) {
-    const it = await item(caminho);
-    return it ? descarregarItem(it, progresso) : null;
+  async function conteudo(rota, argumento, corpo) {
+    const r = await pedido(CONTEUDO + '/2/' + rota, {
+      method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'Dropbox-API-Arg': arg(argumento) }, body: corpo,
+    });
+    if (!r.ok) throw await erroDe(r);
+    const t = await r.text();
+    return t ? JSON.parse(t) : {};
   }
 
+  // Envia (substituindo se já existir). Devolve o item normalizado.
   async function enviar(caminho, blob, progresso) {
-    if (blob.size <= LIMITE_SIMPLES) {
-      const r = await g(raiz(caminho) + '/content', { method: 'PUT', body: blob });
-      if (!r.ok) throw new Error(`Falha ao enviar (${r.status})`);
+    const commit = { path: p(caminho), mode: 'overwrite', autorename: false, mute: true };
+    if (blob.size <= PEDACO) {
+      const m = await conteudo('files/upload', commit, blob);
       progresso?.(blob.size, blob.size);
-      return r.json();
+      return norm(m);
     }
-    const s = await gJSON(raiz(caminho) + '/createUploadSession', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ item: { '@microsoft.graph.conflictBehavior': 'replace' } }),
-    });
-    if (!s?.uploadUrl) throw new Error('O OneDrive não aceitou o envio');
-    for (let ini = 0; ini < blob.size; ini += PEDACO) {
-      const fim = Math.min(ini + PEDACO, blob.size);
-      const r = await fetch(s.uploadUrl, { method: 'PUT', headers: { 'Content-Range': `bytes ${ini}-${fim - 1}/${blob.size}` }, body: blob.slice(ini, fim) });
-      if (!r.ok) throw new Error(`Falha ao enviar (${r.status})`);
-      progresso?.(fim, blob.size);
-      if (fim === blob.size) return r.json();
+    const { session_id } = await conteudo('files/upload_session/start', { close: false }, blob.slice(0, PEDACO));
+    progresso?.(PEDACO, blob.size);
+    let ini = PEDACO;
+    for (; ini + PEDACO < blob.size; ini += PEDACO) {
+      await conteudo('files/upload_session/append_v2', { cursor: { session_id, offset: ini }, close: false }, blob.slice(ini, ini + PEDACO));
+      progresso?.(ini + PEDACO, blob.size);
     }
+    const m = await conteudo('files/upload_session/finish', { cursor: { session_id, offset: ini }, commit }, blob.slice(ini));
+    progresso?.(blob.size, blob.size);
+    return norm(m);
   }
 
   async function apagar(id) {
-    const r = await g('/me/drive/items/' + encodeURIComponent(id), { method: 'DELETE' });
-    if (!r.ok && r.status !== 404) throw new Error(`Não consegui apagar (${r.status})`);
+    await rpc('files/delete_v2', { path: p(id) });   // se já não existir, não faz mal
   }
 
   async function mover(id, pastaDestino, novoNome) {
-    const destino = await item(pastaDestino);
-    if (!destino) throw new Error('Pasta de destino não existe');
-    return gJSON('/me/drive/items/' + encodeURIComponent(id), {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ parentReference: { id: destino.id }, ...(novoNome ? { name: novoNome } : {}), '@microsoft.graph.conflictBehavior': 'rename' }),
-    });
+    const atual = await item(id);
+    if (!atual) throw new Error('O ficheiro já não existe no Dropbox');
+    const d = await rpc('files/move_v2', { from_path: p(id), to_path: p(pastaDestino + '/' + (novoNome || atual.name)), autorename: true });
+    return norm(d.metadata);
   }
 
   async function lerJSON(caminho) {
@@ -198,6 +222,6 @@ const Nuvem = (() => {
   }
   const escreverJSON = (caminho, obj) => enviar(caminho, new Blob([JSON.stringify(obj, null, 1)], { type: 'application/json' }));
 
-  return { configurado, ligado, entrar, sair, tratarRetorno, prepararPastas, listar, item, itemPorId, pastaRaiz,
-    descarregar, descarregarItem, enviar, apagar, mover, lerJSON, escreverJSON, REDIRECT };
+  return { configurado, ligado, entrar, sair, tratarRetorno, prepararPastas, listar, item, itemPorId, link,
+    descarregar, descarregarItem, enviar, apagar, mover, lerJSON, escreverJSON, REDIRECT, WEB };
 })();

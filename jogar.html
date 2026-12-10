@@ -55,9 +55,9 @@ const msgEmu = t => { try { window.EJS_emulator?.displayMessage(t, 2500); } catc
 let fila = Promise.resolve();
 function enviarSave(caminho, dados, rotulo) {
   fila = fila.then(async () => {
-    nuvem('A guardar no OneDrive…', true);
+    nuvem('A guardar no Dropbox…', true);
     const ok = await Saves.enviar(caminho, dados);
-    nuvem(ok ? `${rotulo} guardado no OneDrive ✓` : `Sem rede: ${rotulo.toLowerCase()} fica para enviar depois`);
+    nuvem(ok ? `${rotulo} guardado no Dropbox ✓` : `Sem rede: ${rotulo.toLowerCase()} fica para enviar depois`);
     return ok;
   });
   return fila;
@@ -65,14 +65,14 @@ function enviarSave(caminho, dados, rotulo) {
 
 (async () => {
   const id = new URLSearchParams(location.search).get('id');
-  if (!Nuvem.ligado()) return mostrar('Liga o OneDrive', 'Volta à biblioteca e liga a tua conta.');
+  if (!Nuvem.ligado()) return mostrar('Liga o Dropbox', 'Volta à biblioteca e liga a tua conta.');
 
-  // Informação do jogo: da lista guardada ou, se faltar, do OneDrive.
+  // Informação do jogo: da lista guardada ou, se faltar, do Dropbox.
   let j = LS.ler('arcada.lista', []).find(x => x.id === id);
   let it = null;
   try { it = await Nuvem.itemPorId(id); } catch (e) {}
   if (it) {
-    const pasta = decodeURIComponent((it.parentReference?.path || '').split('/').pop());
+    const pasta = it.caminho.split('/').slice(-2, -1)[0] || '';
     j = { ...(j || {}), id, ficheiro: it.name, tamanho: it.size, eTag: it.eTag, consola: consola(pasta) ? pasta : j?.consola,
       caminho: pasta + '/' + it.name, nome: j?.nome || nomeLimpo(it.name) };
   }
@@ -83,15 +83,15 @@ function enviarSave(caminho, dados, rotulo) {
   const caminhoSrm = Saves.caminho(c.id, j.ficheiro, 'srm');
   const caminhoState = Saves.caminho(c.id, j.ficheiro, 'state');
 
-  // Jogo: cache do telemóvel ou OneDrive. Save: pendente (mais recente) ou OneDrive.
+  // Jogo: cache do telemóvel ou Dropbox. Save: pendente (mais recente) ou Dropbox.
   mostrar(j.nome, 'A preparar…');
   const [blob, srm] = await Promise.all([
     (async () => {
       let b = await Cache.obter(id, j.eTag).catch(() => null);
       if (b) return b;
       if (!it) { b = await Cache.obter(id).catch(() => null); if (b) return b; throw new Error('Sem internet e o jogo não está no telemóvel.'); }
-      mostrar(j.nome, `A descarregar do OneDrive (${tamanho(j.tamanho)})`, 0);
-      b = await Nuvem.descarregarItem(it, (n, t) => mostrar(j.nome, `A descarregar do OneDrive: ${tamanho(n)} de ${tamanho(t)}`, t ? n / t : 0));
+      mostrar(j.nome, `A descarregar do Dropbox (${tamanho(j.tamanho)})`, 0);
+      b = await Nuvem.descarregarItem(it, (n, t) => mostrar(j.nome, `A descarregar do Dropbox: ${tamanho(n)} de ${tamanho(t)}`, t ? n / t : 0));
       await Cache.guardar(id, it.eTag, b).catch(() => {});
       return b;
     })(),
@@ -117,13 +117,13 @@ function enviarSave(caminho, dados, rotulo) {
   window.EJS_startButtonName = 'Jogar';
   window.EJS_ready = () => estado.remove();
 
-  // Save state (menu do emulador) -> OneDrive
+  // Save state (menu do emulador) -> Dropbox
   window.EJS_onSaveState = ({ state }) => {
-    msgEmu('A guardar no OneDrive…');
-    enviarSave(caminhoState, state, 'Save state').then(ok => msgEmu(ok ? 'Save state guardado no OneDrive' : 'Sem rede: será enviado depois'));
+    msgEmu('A guardar no Dropbox…');
+    enviarSave(caminhoState, state, 'Save state').then(ok => msgEmu(ok ? 'Save state guardado no Dropbox' : 'Sem rede: será enviado depois'));
   };
   window.EJS_onLoadState = async () => {
-    msgEmu('A carregar do OneDrive…');
+    msgEmu('A carregar do Dropbox…');
     try {
       const p = await DB.obter('pendentes', caminhoState).catch(() => null);
       const b = p ? p.blob : await Nuvem.descarregar(caminhoState);
@@ -149,7 +149,7 @@ function enviarSave(caminho, dados, rotulo) {
         gm.FS.writeFile(path, srm);
         gm.loadSaveFiles();
         gm.restart();
-        nuvem('Save carregado do OneDrive ✓');
+        nuvem('Save carregado do Dropbox ✓');
       } catch (e) { nuvem('Não consegui carregar o save: ' + (e.message || e)); }
     }
     // 2) Sempre que o emulador grava o save do jogo, envia se tiver mudado.
@@ -181,7 +181,7 @@ function enviarSave(caminho, dados, rotulo) {
   s.src = EJS_DATA + 'loader.js';
   s.onerror = () => mostrar('Sem ligação', 'O motor de emulação precisa de internet na primeira vez que abres cada consola.');
   document.body.appendChild(s);
-})().catch(e => mostrar('Algo correu mal', e.sessao ? 'A ligação ao OneDrive expirou. Volta à biblioteca para ligar outra vez.' : (e.message || String(e))));
+})().catch(e => mostrar('Algo correu mal', e.sessao ? 'A ligação ao Dropbox expirou. Volta à biblioteca para ligar outra vez.' : (e.message || String(e))));
 }
 </script>
 </body>

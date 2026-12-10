@@ -2,7 +2,7 @@
 
 const EJS_DATA = 'https://cdn.emulatorjs.org/4.2.3/data/';
 
-// Cada consola tem uma pasta com o seu id no OneDrive (Apps/Arcada/<id>).
+// Cada consola tem uma pasta com o seu id no Dropbox (Apps/Arcada/<id>).
 const CONSOLAS = [
   { id: 'nes',    nome: 'Nintendo (NES)',   curto: 'NES',  core: 'nes',    ext: ['nes', 'fds', 'unf', 'unif'], cor: '#d6403a' },
   { id: 'snes',   nome: 'Super Nintendo',   curto: 'SNES', core: 'snes',   ext: ['sfc', 'smc', 'fig', 'swc'],  cor: '#7b61d9' },

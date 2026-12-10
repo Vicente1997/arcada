@@ -243,28 +243,28 @@ const CARTUCHO_GRANDE = `<svg viewBox="0 0 240 170" aria-hidden="true">
 
 function ecraConfigurar() {
   $('#main').innerHTML = `<div class="vazio-box">${CARTUCHO_GRANDE}
-    <h2>Falta ligar a Arcada ao OneDrive</h2>
-    <p>A app ainda não tem o identificador da Microsoft. Quem a instalou tem de o pôr no ficheiro <code>config.js</code>.</p></div>`;
+    <h2>Falta ligar a Arcada ao Dropbox</h2>
+    <p>A app ainda não tem a "App key" do Dropbox. Quem a instalou tem de a pôr no ficheiro <code>config.js</code>.</p></div>`;
 }
 
 function ecraEntrar(msg) {
   $('#main').innerHTML = `<div class="vazio-box">${CARTUCHO_GRANDE}
-    <h2>Os teus jogos vivem no OneDrive</h2>
-    <p>Liga a tua conta Microsoft pessoal. A Arcada só tem acesso à pasta <b>Apps/Arcada</b>, onde ficam os jogos e os saves.</p>
+    <h2>Os teus jogos vivem no Dropbox</h2>
+    <p>Liga a tua conta Dropbox. A Arcada só tem acesso à pasta <b>Apps/Arcada</b>, onde ficam os jogos e os saves.</p>
     ${msg ? `<p style="color:var(--perigo)">${esc(msg)}</p>` : ''}
-    <button class="b prim" type="button" data-acao="entrar" style="width:100%">Ligar o OneDrive</button></div>`;
+    <button class="b prim" type="button" data-acao="entrar" style="width:100%">Ligar o Dropbox</button></div>`;
 }
 
 function desenhar() {
   $('#barraLib').hidden = $('#btnImp').hidden = $('#btnDef').hidden = false;
   desenharChips();
   const q = $('#pesq').value.trim().toLowerCase();
-  const faixa = erroSessao ? `<div class="faixa"><span>A ligação ao OneDrive expirou.</span><button class="b" type="button" data-acao="entrar">Voltar a ligar</button></div>` : '';
+  const faixa = erroSessao ? `<div class="faixa"><span>A ligação ao Dropbox expirou.</span><button class="b" type="button" data-acao="entrar">Voltar a ligar</button></div>` : '';
 
   if (!jogos.length) {
     $('#main').innerHTML = faixa + `<div class="vazio-box">${CARTUCHO_GRANDE}
-      <h2>${aSincronizar ? 'A ler o teu OneDrive…' : 'A tua prateleira está vazia'}</h2>
-      <p>Põe os jogos nas pastas de cada consola em <b>OneDrive › Apps › Arcada</b> (do PC, do Mac ou do telemóvel), ou importa-os aqui.</p>
+      <h2>${aSincronizar ? 'A ler o teu Dropbox…' : 'A tua prateleira está vazia'}</h2>
+      <p>Põe os jogos nas pastas de cada consola em <b>Dropbox › Apps › Arcada</b> (do PC, do Mac ou do telemóvel), ou importa-os aqui.</p>
       <button class="b prim" type="button" data-acao="importar" style="width:100%">Importar jogos</button>
       <div class="formatos">${CONSOLAS.map(c => `<div><b><span class="bola" style="width:10px;height:10px;border-radius:50%;background:${c.cor}"></span>${esc(c.nome)}</b><span>pasta <b>${c.id}</b> · .${c.ext.join(' .')}</span></div>`).join('')}</div>
     </div>`;
@@ -287,7 +287,7 @@ function desenhar() {
     else { lista = lista.filter(j => j.consola === filtro).sort(porNome); titulo = consola(filtro)?.nome || ''; }
     html += `<h2>${esc(titulo)} <span class="n">${lista.length}</span></h2>`;
     html += lista.length ? `<div class="grelha">${lista.map(j => cartucho(j)).join('')}</div>`
-      : `<p style="color:var(--mute)">${filtro === 'favoritos' ? 'Marca jogos com a estrela para aparecerem aqui.' : filtro === 'recentes' ? 'Os jogos que abrires aparecem aqui.' : `Ainda não tens jogos desta consola. Põe-nos na pasta <b>Apps/Arcada/${esc(filtro)}</b> do OneDrive.`}</p>`;
+      : `<p style="color:var(--mute)">${filtro === 'favoritos' ? 'Marca jogos com a estrela para aparecerem aqui.' : filtro === 'recentes' ? 'Os jogos que abrires aparecem aqui.' : `Ainda não tens jogos desta consola. Põe-nos na pasta <b>Apps/Arcada/${esc(filtro)}</b> do Dropbox.`}</p>`;
   }
   if (q && !lista.length) html = faixa + `<p style="color:var(--mute)">Nenhum jogo encontrado para "${esc(q)}".</p>`;
   $('#main').innerHTML = html;
@@ -299,7 +299,7 @@ async function atualizarEspaco() {
     : `<span class="det-esp">${jogos.length} jogo${jogos.length === 1 ? '' : 's'}<br>${tamanho(t)} no telemóvel</span>`;
 }
 
-// Lê as pastas do OneDrive e monta a biblioteca.
+// Lê as pastas do Dropbox e monta a biblioteca.
 async function sincronizar() {
   aSincronizar = true; atualizarEspaco(); if (!jogos.length) desenhar();
   try {
@@ -311,7 +311,7 @@ async function sincronizar() {
     ]);
     const capas = {};
     CONSOLAS.forEach((c, i) => {
-      for (const it of pastas[CONSOLAS.length + i]) if (it.file) capas[c.id + '/' + semExt(it.name)] = { url: it['@microsoft.graph.downloadUrl'], id: it.id };
+      for (const it of pastas[CONSOLAS.length + i]) if (it.file) capas[c.id + '/' + semExt(it.name)] = { id: it.id };
     });
     const novos = [];
     CONSOLAS.forEach((c, i) => {
@@ -322,17 +322,19 @@ async function sincronizar() {
         const capa = capas[c.id + '/' + semExt(it.name)];
         novos.push({ id: it.id, caminho, consola: c.id, ficheiro: it.name, tamanho: it.size, eTag: it.eTag,
           nome: m.nome || nomeLimpo(it.name), fav: !!m.fav, ultimo: m.ultimo || 0, vezes: m.vezes || 0,
-          capa: capa?.url || null, capaId: capa?.id || null });
+          capa: null, capaId: capa?.id || null });
       }
     });
+    // Capas: o Dropbox dá links temporários (4 h), pedidos só para as capas com jogo.
+    await Promise.all(novos.filter(j => j.capaId).map(async j => { try { j.capa = await Nuvem.link(j.capaId); } catch (e) {} }));
     jogos = novos;
     LS.gravar('arcada.lista', jogos);
     erroSessao = false;
     const enviados = await Saves.enviarPendentes();
-    if (enviados) aviso(`${enviados} save${enviados > 1 ? 's' : ''} enviado${enviados > 1 ? 's' : ''} para o OneDrive`);
+    if (enviados) aviso(`${enviados} save${enviados > 1 ? 's' : ''} enviado${enviados > 1 ? 's' : ''} para o Dropbox`);
   } catch (e) {
     if (e.sessao) erroSessao = true;
-    else aviso(navigator.onLine ? 'Erro ao ler o OneDrive: ' + (e.message || e) : 'Sem internet — a mostrar a última lista');
+    else aviso(navigator.onLine ? 'Erro ao ler o Dropbox: ' + (e.message || e) : 'Sem internet — a mostrar a última lista');
   } finally {
     aSincronizar = false;
     emCache = await Cache.ids();
@@ -366,7 +368,7 @@ function abrirJogo(id) {
   abrirFolha(`<div class="det">
       <div>${cartucho(j, false)}</div>
       <div><h3>${esc(j.nome)}</h3>
-        <div class="meta">${esc(c?.nome || '')}<br>${esc(tamanho(j.tamanho))} · ${local ? 'no telemóvel' : 'só no OneDrive'}<br>${j.ultimo ? 'Jogado ' + quando(j.ultimo) : 'Nunca jogado'}${j.vezes ? ` · ${j.vezes}×` : ''}</div>
+        <div class="meta">${esc(c?.nome || '')}<br>${esc(tamanho(j.tamanho))} · ${local ? 'no telemóvel' : 'só no Dropbox'}<br>${j.ultimo ? 'Jogado ' + quando(j.ultimo) : 'Nunca jogado'}${j.vezes ? ` · ${j.vezes}×` : ''}</div>
       </div>
     </div>
     <div class="acoes">
@@ -376,8 +378,8 @@ function abrirJogo(id) {
         <button class="b" type="button" data-acao="capa">${ICONE.imagem} Capa</button>
         <button class="b" type="button" data-acao="editar">${ICONE.lapis} Editar</button>
       </div>
-      ${local ? `<button class="b" type="button" data-acao="tirarLocal">Remover do telemóvel (fica no OneDrive)</button>` : ''}
-      <button class="b perigo" type="button" data-acao="apagar">${ICONE.lixo} Apagar do OneDrive</button>
+      ${local ? `<button class="b" type="button" data-acao="tirarLocal">Remover do telemóvel (fica no Dropbox)</button>` : ''}
+      <button class="b perigo" type="button" data-acao="apagar">${ICONE.lixo} Apagar do Dropbox</button>
     </div>`);
 }
 
@@ -387,7 +389,7 @@ function abrirEditar() {
     <div class="campo"><label for="eNome">Nome</label><input id="eNome" value="${esc(j.nome)}" maxlength="120"></div>
     <div class="campo"><label for="eCons">Consola</label><select id="eCons">${CONSOLAS.map(c => `<option value="${c.id}" ${c.id === j.consola ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></div>
     ${j.capaId ? `<button class="b" type="button" data-acao="semcapa" style="width:100%;margin-top:14px">Remover capa</button>` : ''}
-    <p class="dica">Ficheiro no OneDrive: Apps/Arcada/${esc(j.caminho)}<br>Mudar a consola move o ficheiro para a pasta dessa consola.</p>
+    <p class="dica">Ficheiro no Dropbox: Apps/Arcada/${esc(j.caminho)}<br>Mudar a consola move o ficheiro para a pasta dessa consola.</p>
     <div class="acoes"><button class="b prim" type="button" data-acao="guardarEd">Guardar</button></div>`);
   atual = j;
 }
@@ -399,18 +401,18 @@ async function abrirDefinicoes() {
   const opcoes = [[0, 'Só o jogo atual'], [1024 ** 3, '1 GB'], [2 * 1024 ** 3, '2 GB'], [5 * 1024 ** 3, '5 GB']];
   abrirFolha(`<h3 style="margin:0 0 4px">Definições</h3>
     <div class="sec"><h4>Espaço no telemóvel</h4>
-      <p>Os jogos são descarregados do OneDrive quando os abres e ficam guardados temporariamente. Os mais antigos são apagados sozinhos. Neste momento: <b>${esc(tamanho(total))}</b>.</p>
+      <p>Os jogos são descarregados do Dropbox quando os abres e ficam guardados temporariamente. Os mais antigos são apagados sozinhos. Neste momento: <b>${esc(tamanho(total))}</b>.</p>
       <div class="opcoes">${opcoes.map(([v, t]) => `<button class="chip" type="button" data-limite="${v}" aria-pressed="${lim === v}">${t}</button>`).join('')}</div>
       <button class="b" type="button" data-acao="limparCache" style="width:100%;margin-top:12px">Apagar jogos do telemóvel</button></div>
     <div class="sec"><h4>Saves</h4>
-      <p>Ficam em <b>OneDrive › Apps › Arcada › saves</b>. O OneDrive guarda versões antigas de cada ficheiro.${pend ? ` <b>${pend} por enviar</b> (sem rede quando gravaste).` : ' Está tudo enviado.'}</p>
+      <p>Ficam em <b>Dropbox › Apps › Arcada › saves</b>. O Dropbox guarda versões antigas de cada ficheiro (30 dias).${pend ? ` <b>${pend} por enviar</b> (sem rede quando gravaste).` : ' Está tudo enviado.'}</p>
       ${pend ? `<button class="b" type="button" data-acao="enviarPend" style="width:100%;margin-top:12px">Enviar agora</button>` : ''}</div>
     <div class="sec"><h4>Conta</h4>
-      <p>Ligado ao OneDrive. ${LS.ler('arcada.webUrl', '') ? `<a href="${esc(LS.ler('arcada.webUrl', ''))}" style="color:var(--acento)">Abrir a pasta da Arcada</a>` : ''}</p>
-      <button class="b perigo" type="button" data-acao="sair" style="width:100%;margin-top:12px">Desligar o OneDrive deste telemóvel</button></div>`);
+      <p>Ligado ao Dropbox. <a href="${esc(Nuvem.WEB)}" target="_blank" rel="noopener" style="color:var(--acento)">Abrir o Dropbox</a></p>
+      <button class="b perigo" type="button" data-acao="sair" style="width:100%;margin-top:12px">Desligar o Dropbox deste telemóvel</button></div>`);
 }
 
-// ---------- Importar (envia para o OneDrive) ----------
+// ---------- Importar (envia para o Dropbox) ----------
 async function importar(ficheiros) {
   const pendentes = [], ignorados = [];
   for (const f of ficheiros) {
@@ -430,7 +432,7 @@ async function importar(ficheiros) {
           <select data-i="${i}" aria-label="Consola de ${esc(p.f.name)}" style="height:46px;width:100%;border-radius:10px;border:1px solid #ffffff1a;background:var(--bg2);padding:0 12px">
             ${CONSOLAS.map(c => `<option value="${c.id}" ${c.id === ultima ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}
           </select></div>`).join('')}</div>
-        <div class="acoes"><button class="b prim" type="button" id="okCons">Enviar para o OneDrive</button></div>`);
+        <div class="acoes"><button class="b prim" type="button" id="okCons">Enviar para o Dropbox</button></div>`);
       $('#okCons').onclick = () => {
         document.querySelectorAll('#folha select[data-i]').forEach(s => { ambiguos[+s.dataset.i].consola = s.value; });
         LS.gravar('arcada.ultimaCons', ambiguos[0].consola);
@@ -443,7 +445,7 @@ async function importar(ficheiros) {
   if (!aEnviar.length) return;
 
   ocupado = true;
-  abrirFolha(`<h3 style="margin:0">A enviar para o OneDrive…</h3><p class="dica" id="progTxt"></p><div class="barra"><i id="progBar"></i></div>
+  abrirFolha(`<h3 style="margin:0">A enviar para o Dropbox…</h3><p class="dica" id="progTxt"></p><div class="barra"><i id="progBar"></i></div>
     <p class="dica">Mantém a app aberta até terminar.</p>`);
   const totalB = aEnviar.reduce((s, p) => s + p.f.size, 0);
   let feito = 0, ok = 0;
@@ -462,7 +464,7 @@ async function importar(ficheiros) {
   fecharFolha();
   if (ok) {
     if (new Set(aEnviar.map(p => p.consola)).size === 1) mudarFiltro(aEnviar[0].consola);
-    aviso(`${ok} jogo${ok > 1 ? 's' : ''} no OneDrive`);
+    aviso(`${ok} jogo${ok > 1 ? 's' : ''} no Dropbox`);
   }
   await sincronizar();
 }
@@ -499,7 +501,7 @@ $('#main').addEventListener('click', e => {
 
 async function comEspera(fn) {
   ocupado = true;
-  try { await fn(); } catch (err) { aviso(err.sessao ? 'Liga outra vez o OneDrive' : 'Não foi possível: ' + (err.message || err)); }
+  try { await fn(); } catch (err) { aviso(err.sessao ? 'Liga outra vez o Dropbox' : 'Não foi possível: ' + (err.message || err)); }
   finally { ocupado = false; }
 }
 
@@ -553,7 +555,7 @@ $('#folha').addEventListener('click', async e => {
   } else if (acao === 'apagar') {
     if (!b.classList.contains('confirmar')) {
       b.classList.add('confirmar');
-      b.innerHTML = `${ICONE.lixo} Toca outra vez: apaga do OneDrive`;
+      b.innerHTML = `${ICONE.lixo} Toca outra vez: apaga do Dropbox`;
       return;
     }
     await comEspera(async () => {
@@ -611,7 +613,6 @@ async function arrancar() {
   if (!Nuvem.ligado()) { $('#barraLib').hidden = $('#btnImp').hidden = $('#btnDef').hidden = true; $('#espaco').textContent = ''; return ecraEntrar(); }
   emCache = await Cache.ids();
   desenhar(); atualizarEspaco();
-  Nuvem.pastaRaiz().then(r => r?.webUrl && LS.gravar('arcada.webUrl', r.webUrl)).catch(() => {});
   sincronizar();
 }
 arrancar();
