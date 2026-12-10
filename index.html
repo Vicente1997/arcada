@@ -260,6 +260,8 @@ function ecraEntrar(msg) {
     <div id="porCodigo" ${INSTALADA ? '' : 'hidden'} style="text-align:left;margin-top:8px">
       <p style="margin:0 0 10px"><b>1.</b> Toca em <b>Obter código</b>, entra no Dropbox e carrega em <b>Permitir</b>.<br><b>2.</b> Copia o código que aparece, volta aqui e cola-o.</p>
       <a class="b prim" id="linkCodigo" target="_blank" rel="noopener" style="width:100%;pointer-events:none;opacity:.6">Obter código</a>
+      <button class="b" type="button" data-acao="copiarLink" style="width:100%;margin-top:10px">Copiar o link para abrir no Safari</button>
+      <p class="dica" style="text-align:left">Se o login falhar no passo 1: copia o link, cola-o na barra do <b>Safari</b>, entra lá e traz o código para aqui.</p>
       <div class="campo"><label for="codigo">Código do Dropbox</label><input id="codigo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cola aqui o código"></div>
       <button class="b prim" type="button" data-acao="confirmarCodigo" style="width:100%;margin-top:12px">Ligar</button>
     </div></div>`;
@@ -504,6 +506,10 @@ document.body.addEventListener('click', async e => {
     try { await Nuvem.entrar(); } catch (err) { aviso(err.message || String(err)); }
   } else if (e.target.closest('[data-acao=porCodigo]')) {
     $('#porCodigo').hidden = false; e.target.closest('p').hidden = true;
+  } else if (e.target.closest('[data-acao=copiarLink]')) {
+    const url = $('#linkCodigo').href;
+    try { await navigator.clipboard.writeText(url); aviso('Link copiado: cola-o no Safari'); }
+    catch (err) { prompt('Copia este link e abre-o no Safari:', url); }
   } else if (e.target.closest('[data-acao=confirmarCodigo]')) {
     const codigo = $('#codigo').value;
     if (!codigo.trim()) { aviso('Cola primeiro o código do Dropbox'); return; }
