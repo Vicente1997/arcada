@@ -1,21 +1,24 @@
-// Arcada — código partilhado: consolas, base de dados (IndexedDB) e utilitários.
+// Arcada — código partilhado: consolas, cache local temporária, metadados e saves na cloud.
 
 const EJS_DATA = 'https://cdn.emulatorjs.org/4.2.3/data/';
 
-// Cada consola: id interno, nome, nome curto, core do EmulatorJS, extensões próprias e cor.
+// Cada consola tem uma pasta com o seu id no OneDrive (Apps/Arcada/<id>).
 const CONSOLAS = [
-  { id: 'nes',    nome: 'Nintendo (NES)',  curto: 'NES',  core: 'nes',    ext: ['nes', 'fds', 'unf', 'unif'], cor: '#d6403a' },
-  { id: 'snes',   nome: 'Super Nintendo',  curto: 'SNES', core: 'snes',   ext: ['sfc', 'smc', 'fig', 'swc'], cor: '#7b61d9' },
-  { id: 'n64',    nome: 'Nintendo 64',     curto: 'N64',  core: 'n64',    ext: ['n64', 'z64', 'v64'],        cor: '#1f9d55' },
-  { id: 'gb',     nome: 'Game Boy / Color', curto: 'GB',  core: 'gb',     ext: ['gb', 'gbc'],                cor: '#8bac0f' },
-  { id: 'gba',    nome: 'Game Boy Advance', curto: 'GBA', core: 'gba',    ext: ['gba'],                      cor: '#4f5fd1' },
-  { id: 'nds',    nome: 'Nintendo DS',     curto: 'DS',   core: 'nds',    ext: ['nds'],                      cor: '#9aa3ad' },
-  { id: 'psx',    nome: 'PlayStation',     curto: 'PS1',  core: 'psx',    ext: ['chd', 'pbp', 'm3u'],        cor: '#3a6fd8' },
-  { id: 'segaMD', nome: 'Mega Drive',      curto: 'MD',   core: 'segaMD', ext: ['md', 'gen', 'smd'],         cor: '#2b2b2b' },
+  { id: 'nes',    nome: 'Nintendo (NES)',   curto: 'NES',  core: 'nes',    ext: ['nes', 'fds', 'unf', 'unif'], cor: '#d6403a' },
+  { id: 'snes',   nome: 'Super Nintendo',   curto: 'SNES', core: 'snes',   ext: ['sfc', 'smc', 'fig', 'swc'],  cor: '#7b61d9' },
+  { id: 'n64',    nome: 'Nintendo 64',      curto: 'N64',  core: 'n64',    ext: ['n64', 'z64', 'v64'],         cor: '#1f9d55' },
+  { id: 'gb',     nome: 'Game Boy / Color', curto: 'GB',   core: 'gb',     ext: ['gb', 'gbc'],                 cor: '#8bac0f' },
+  { id: 'gba',    nome: 'Game Boy Advance', curto: 'GBA',  core: 'gba',    ext: ['gba'],                       cor: '#4f5fd1' },
+  { id: 'nds',    nome: 'Nintendo DS',      curto: 'DS',   core: 'nds',    ext: ['nds'],                       cor: '#9aa3ad' },
+  { id: 'psx',    nome: 'PlayStation',      curto: 'PS1',  core: 'psx',    ext: ['chd', 'pbp', 'm3u'],         cor: '#3a6fd8' },
+  { id: 'segaMD', nome: 'Mega Drive',       curto: 'MD',   core: 'segaMD', ext: ['md', 'gen', 'smd'],          cor: '#2b2b2b' },
 ];
+const PASTAS = [...CONSOLAS.map(c => c.id), 'saves', 'capas'];
 
 // Extensões que podem ser de várias consolas: pergunta-se ao importar.
 const EXT_AMBIGUAS = ['zip', '7z', 'iso', 'bin', 'cue', 'img'];
+// Ficheiros que podem estar nas pastas mas não são jogos.
+const NAO_JOGO = ['txt', 'nfo', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'pdf', 'sav', 'srm', 'state', 'json', 'ini', 'db', 'ds_store'];
 
 const consola = id => CONSOLAS.find(c => c.id === id);
 
@@ -23,6 +26,7 @@ function extensao(nome) {
   const i = nome.lastIndexOf('.');
   return i < 0 ? '' : nome.slice(i + 1).toLowerCase();
 }
+const semExt = nome => nome.replace(/\.[^.]+$/, '');
 
 function detetarConsola(nomeFicheiro) {
   const e = extensao(nomeFicheiro);
@@ -34,14 +38,10 @@ function detetarConsola(nomeFicheiro) {
 
 // "Super Jogo (Europe) (En,Fr) [!].sfc" -> "Super Jogo"
 function nomeLimpo(nomeFicheiro) {
-  let n = nomeFicheiro.replace(/\.[^.]+$/, '');
+  let n = semExt(nomeFicheiro);
   n = n.replace(/[_]+/g, ' ').replace(/\s*[\(\[][^\)\]]*[\)\]]/g, '');
   n = n.replace(/\s+/g, ' ').trim();
   return n || nomeFicheiro;
-}
-
-function novoId() {
-  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
 
 function tamanho(bytes) {
@@ -56,31 +56,37 @@ function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-// ---------- IndexedDB ----------
-// "jogos": metadados {id, nome, consola, ficheiro, tamanho, adicionado, ultimo, vezes, fav, capa(Blob)}
-// "ficheiros": o ficheiro do jogo (Blob), chave = id do jogo
+const LS = {
+  ler(k, padrao) { try { const v = localStorage.getItem(k); return v == null ? padrao : JSON.parse(v); } catch (e) { return padrao; } },
+  gravar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+
+// ---------- IndexedDB local ----------
+// "cache": jogos descarregados temporariamente {id, blob, eTag, tamanho, usado}
+// "pendentes": saves que falharam o envio (sem rede) {caminho, blob}
 const DB = (() => {
   let ligacao;
   function abrir() {
     if (ligacao) return ligacao;
     ligacao = new Promise((res, rej) => {
-      const r = indexedDB.open('arcada', 1);
+      const r = indexedDB.open('arcada', 2);
       r.onupgradeneeded = () => {
         const db = r.result;
-        if (!db.objectStoreNames.contains('jogos')) db.createObjectStore('jogos', { keyPath: 'id' });
-        if (!db.objectStoreNames.contains('ficheiros')) db.createObjectStore('ficheiros');
+        for (const velho of ['jogos', 'ficheiros']) if (db.objectStoreNames.contains(velho)) db.deleteObjectStore(velho);
+        if (!db.objectStoreNames.contains('cache')) db.createObjectStore('cache', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('pendentes')) db.createObjectStore('pendentes', { keyPath: 'caminho' });
       };
       r.onsuccess = () => res(r.result);
       r.onerror = () => { ligacao = null; rej(r.error); };
     });
     return ligacao;
   }
-  async function correr(lojas, modo, fn) {
+  async function correr(loja, modo, fn) {
     const db = await abrir();
     return new Promise((res, rej) => {
-      const t = db.transaction(lojas, modo);
+      const t = db.transaction(loja, modo);
       let resultado;
-      const pedido = fn(t);
+      const pedido = fn(t.objectStore(loja));
       if (pedido) pedido.onsuccess = () => { resultado = pedido.result; };
       t.oncomplete = () => res(resultado);
       t.onerror = () => rej(t.error);
@@ -88,17 +94,98 @@ const DB = (() => {
     });
   }
   return {
-    todos: () => correr('jogos', 'readonly', t => t.objectStore('jogos').getAll()),
-    jogo: id => correr('jogos', 'readonly', t => t.objectStore('jogos').get(id)),
-    ficheiro: id => correr('ficheiros', 'readonly', t => t.objectStore('ficheiros').get(id)),
-    guardar: jogo => correr('jogos', 'readwrite', t => { t.objectStore('jogos').put(jogo); }),
-    adicionar: (jogo, blob) => correr(['jogos', 'ficheiros'], 'readwrite', t => {
-      t.objectStore('jogos').put(jogo);
-      t.objectStore('ficheiros').put(blob, jogo.id);
-    }),
-    apagar: id => correr(['jogos', 'ficheiros'], 'readwrite', t => {
-      t.objectStore('jogos').delete(id);
-      t.objectStore('ficheiros').delete(id);
-    }),
+    obter: (loja, k) => correr(loja, 'readonly', s => s.get(k)),
+    todos: (loja) => correr(loja, 'readonly', s => s.getAll()),
+    chaves: (loja) => correr(loja, 'readonly', s => s.getAllKeys()),
+    por: (loja, v) => correr(loja, 'readwrite', s => { s.put(v); }),
+    apagar: (loja, k) => correr(loja, 'readwrite', s => { s.delete(k); }),
   };
 })();
+
+// ---------- Cache temporária de jogos ----------
+const Cache = {
+  limite() { return LS.ler('arcada.limite', 2 * 1024 ** 3); },   // bytes; 0 = só o jogo atual
+  async ids() { try { return new Set(await DB.chaves('cache')); } catch (e) { return new Set(); } },
+  async obter(id, eTag) {
+    const c = await DB.obter('cache', id);
+    if (!c || (eTag && c.eTag && c.eTag !== eTag)) return null;
+    c.usado = Date.now();
+    DB.por('cache', c).catch(() => {});
+    return c.blob;
+  },
+  async guardar(id, eTag, blob) {
+    await DB.por('cache', { id, eTag, blob, tamanho: blob.size, usado: Date.now() });
+    await this.arrumar(id);
+  },
+  // Remove os jogos usados há mais tempo até caber no limite (nunca o jogo atual).
+  async arrumar(manter) {
+    const todos = (await DB.todos('cache')).sort((a, b) => b.usado - a.usado);
+    let usado = 0;
+    for (const c of todos) {
+      usado += c.tamanho;
+      if (c.id !== manter && usado > this.limite()) { await DB.apagar('cache', c.id); usado -= c.tamanho; }
+    }
+  },
+  async total() { return (await DB.todos('cache')).reduce((s, c) => s + c.tamanho, 0); },
+  async limpar(exceto) { for (const k of await DB.chaves('cache')) if (k !== exceto) await DB.apagar('cache', k); },
+  remover: id => DB.apagar('cache', id),
+};
+
+// ---------- Metadados na cloud (Apps/Arcada/arcada.json) ----------
+// { jogos: { "snes/Jogo.sfc": { fav, ultimo, vezes, nome } } }
+const Meta = {
+  local() { return LS.ler('arcada.meta', { jogos: {} }); },
+  async carregar() {
+    const m = await Nuvem.lerJSON('arcada.json');
+    if (m && m.jogos) LS.gravar('arcada.meta', m);
+    return m && m.jogos ? m : this.local();
+  },
+  // Lê da cloud, aplica a alteração e volta a gravar (evita perder mudanças de outro dispositivo).
+  async alterar(caminho, fn) {
+    let m;
+    try { m = await Nuvem.lerJSON('arcada.json'); } catch (e) { m = null; }
+    if (!m || !m.jogos) m = this.local();
+    m.jogos[caminho] = fn({ ...(m.jogos[caminho] || {}) });
+    LS.gravar('arcada.meta', m);
+    try { await Nuvem.escreverJSON('arcada.json', m); } catch (e) { LS.gravar('arcada.metaPendente', true); }
+    return m;
+  },
+  async renomearChave(de, para) {
+    await this.alterar(para, () => ({ ...(this.local().jogos[de] || {}) }));
+    await this.alterar(de, () => undefined);
+  },
+};
+
+// ---------- Saves na cloud (Apps/Arcada/saves/<consola>/<jogo>.srm|.state) ----------
+const Saves = {
+  caminho: (cons, ficheiro, tipo) => `saves/${cons}/${semExt(ficheiro)}.${tipo}`,
+  // Envia; se não houver rede, guarda para enviar depois.
+  async enviar(caminho, dados) {
+    const blob = dados instanceof Blob ? dados : new Blob([dados]);
+    try {
+      await Nuvem.enviar(caminho, blob);
+      await DB.apagar('pendentes', caminho).catch(() => {});
+      return true;
+    } catch (e) {
+      await DB.por('pendentes', { caminho, blob, quando: Date.now() }).catch(() => {});
+      return false;
+    }
+  },
+  async enviarPendentes() {
+    let n = 0;
+    for (const p of await DB.todos('pendentes').catch(() => [])) {
+      try { await Nuvem.enviar(p.caminho, p.blob); await DB.apagar('pendentes', p.caminho); n++; } catch (e) { break; }
+    }
+    if (LS.ler('arcada.metaPendente', false)) {
+      try { await Nuvem.escreverJSON('arcada.json', Meta.local()); LS.gravar('arcada.metaPendente', false); } catch (e) {}
+    }
+    return n;
+  },
+};
+
+// Hash rápido (FNV-1a) para saber se um save mudou.
+function impressao(bytes) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < bytes.length; i++) { h ^= bytes[i]; h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(16) + ':' + bytes.length;
+}

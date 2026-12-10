@@ -21,6 +21,7 @@
 :root{color-scheme:dark;--bg:#16131f;--bg2:#211d2e;--bg3:#2c2740;--ink:#f3f0fa;--mute:#a59fbb;--acento:#ffc83d;--perigo:#ff6b6b;
   --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overflow-x:clip}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -31,7 +32,9 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 9
 .topo{display:flex;align-items:center;gap:12px}
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:24px;letter-spacing:-.02em;margin:0;flex:1}
 .logo svg{width:34px;height:34px;flex:none}
-.espaco{font-size:13px;color:var(--mute);text-align:right;line-height:1.2}
+.espaco{font-size:13px;color:var(--mute);text-align:right;line-height:1.2;white-space:nowrap}
+.logo{white-space:nowrap}
+@media(max-width:480px){.espaco .det-esp{display:none}}
 .btn-imp{display:flex;align-items:center;gap:6px;background:var(--acento);color:#241c00;border:0;border-radius:999px;padding:0 16px;height:44px;font-weight:700;white-space:nowrap}
 .btn-imp svg{width:18px;height:18px}
 .pesquisa{margin-top:10px;position:relative}
@@ -111,12 +114,29 @@ h2 .n{font-weight:500;color:var(--mute);font-size:15px}
 .dica{font-size:13px;color:var(--mute);margin:12px 0 0}
 
 /* Progresso e avisos */
-.aviso{position:fixed;left:50%;bottom:calc(var(--sb) + 20px);transform:translate(-50%,150%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;
+.aviso{position:fixed;left:50%;bottom:calc(var(--sb) + 20px);transform:translate(-50%,calc(100% + 60px));visibility:hidden;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;
   z-index:60;transition:transform .25s;max-width:calc(100vw - 32px);box-shadow:0 10px 30px #0008}
-.aviso.ver{transform:translate(-50%,0)}
+.aviso.ver{transform:translate(-50%,0);visibility:visible}
 .barra{height:6px;border-radius:3px;background:var(--bg3);overflow:hidden;margin-top:12px}
 .barra i{display:block;height:100%;background:var(--acento);width:0;transition:width .2s}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.btn-ic{width:44px;height:44px;border-radius:50%;border:0;background:var(--bg2);display:grid;place-items:center;flex:none}
+.btn-ic svg{width:22px;height:22px}
+.local{position:absolute;bottom:8px;right:8px;background:#000000a0;color:#fff;border-radius:50%;width:22px;height:22px;display:grid;place-items:center}
+.local svg{width:14px;height:14px}
+.sinc{display:inline-flex;align-items:center;gap:6px}
+.sinc i{width:8px;height:8px;border-radius:50%;background:var(--acento);animation:pulso 1s infinite alternate}
+@keyframes pulso{to{opacity:.25}}
+.faixa{background:#3a2a10;color:#ffd98a;border-radius:12px;padding:12px 14px;margin-bottom:14px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.faixa .b{height:40px;padding:0 14px}
+.opcoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.opcoes .chip{height:40px}
+.sec{border-top:1px solid #ffffff12;padding-top:14px;margin-top:16px}
+.sec h4{margin:0 0 4px;font-size:15px}
+.sec p{margin:0;color:var(--mute);font-size:14px}
+ol.passos{color:var(--mute);text-align:left;padding-left:20px;font-size:15px}
+ol.passos li{margin:6px 0}
+code{background:var(--bg3);border-radius:6px;padding:1px 6px;font-size:14px;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -127,16 +147,21 @@ h2 .n{font-weight:500;color:var(--mute);font-size:15px}
       Arcada
     </h1>
     <div class="espaco" id="espaco"></div>
-    <button class="btn-imp" id="btnImp" type="button">
+    <button class="btn-ic" id="btnDef" type="button" aria-label="Definições" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
+    </button>
+    <button class="btn-imp" id="btnImp" type="button" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
       Importar
     </button>
   </div>
-  <div class="pesquisa">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-    <input id="pesq" type="search" placeholder="Procurar jogo" autocomplete="off" aria-label="Procurar jogo">
+  <div id="barraLib" hidden>
+    <div class="pesquisa">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input id="pesq" type="search" placeholder="Procurar jogo" autocomplete="off" aria-label="Procurar jogo">
+    </div>
+    <nav class="chips" id="chips" aria-label="Consolas"></nav>
   </div>
-  <nav class="chips" id="chips" aria-label="Consolas"></nav>
 </header>
 
 <main id="main"></main>
@@ -148,6 +173,8 @@ h2 .n{font-weight:500;color:var(--mute);font-size:15px}
 <section class="folha" id="folha" role="dialog" aria-modal="true" aria-label="Detalhes"></section>
 <div class="aviso" id="aviso" role="status"></div>
 
+<script src="config.js"></script>
+<script src="nuvem.js"></script>
 <script src="app.js"></script>
 <script>
 {
@@ -159,28 +186,23 @@ const ICONE = {
   imagem: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>',
   lapis: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
   lixo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+  telemovel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
 };
 
-let jogos = [];
-let filtro = 'todos';
-try { filtro = localStorage.getItem('arcada.filtro') || 'todos'; } catch (e) {}
-const urlsCapa = new Map();   // id -> objectURL da capa
-
-function urlCapa(j) {
-  if (!j.capa) return null;
-  const chave = j.id + ':' + (j.capaVersao || 0);
-  if (!urlsCapa.has(chave)) urlsCapa.set(chave, URL.createObjectURL(j.capa));
-  return urlsCapa.get(chave);
-}
+let jogos = LS.ler('arcada.lista', []);
+let emCache = new Set();
+let filtro = LS.ler('arcada.filtro', 'todos');
+let aSincronizar = false;
+let erroSessao = false;
 
 function cartucho(j, legenda = true) {
   const c = consola(j.consola) || { cor: '#555', curto: '?' };
-  const capa = urlCapa(j);
   return `<button class="cart" type="button" data-id="${esc(j.id)}" aria-label="${esc(j.nome)}">
-    <div class="casca"><div class="etiq ${capa ? '' : 'padrao'}" style="--c:${c.cor}">
-      ${capa ? `<img src="${capa}" alt="" loading="lazy">` : `<span class="tit">${esc(j.nome)}</span>`}
+    <div class="casca"><div class="etiq ${j.capa ? '' : 'padrao'}" style="--c:${c.cor}">
+      ${j.capa ? `<img src="${esc(j.capa)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="tit">${j.capa ? '' : esc(j.nome)}</span>
       <span class="marca">${esc(c.curto)}</span>
       ${j.fav ? `<span class="fav">${ICONE.estrela}</span>` : ''}
+      ${emCache.has(j.id) ? `<span class="local" title="Descarregado no telemóvel">${ICONE.telemovel}</span>` : ''}
     </div></div>
     ${legenda ? `<div class="legenda">${esc(j.nome)}<small>${j.ultimo ? 'Jogado ' + quando(j.ultimo) : 'Nunca jogado'}</small></div>` : ''}
   </button>`;
@@ -195,52 +217,62 @@ function quando(t) {
   if (d < 86400 * 30) return 'há ' + Math.round(d / 86400) + ' dias';
   return new Date(t).toLocaleDateString('pt-PT');
 }
-
 const porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt', { sensitivity: 'base' });
 
 function desenharChips() {
   const n = id => jogos.filter(j => j.consola === id).length;
-  const fav = jogos.filter(j => j.fav).length;
   const itens = [
     { id: 'todos', nome: 'Todos', n: jogos.length },
     { id: 'recentes', nome: 'Recentes', n: jogos.filter(j => j.ultimo).length },
-    { id: 'favoritos', nome: 'Favoritos', n: fav },
+    { id: 'favoritos', nome: 'Favoritos', n: jogos.filter(j => j.fav).length },
     ...CONSOLAS.map(c => ({ id: c.id, nome: c.curto, n: n(c.id), cor: c.cor, titulo: c.nome })),
   ];
   $('#chips').innerHTML = itens.map(i => `<button class="chip ${i.n ? '' : 'vazio'}" type="button" data-f="${i.id}" aria-pressed="${filtro === i.id}" ${i.titulo ? `title="${esc(i.titulo)}"` : ''}>
     ${i.cor ? `<span class="bola" style="background:${i.cor}"></span>` : ''}${esc(i.nome)}<span class="n">${i.n}</span></button>`).join('');
-  const ativo = $('#chips [aria-pressed=true]');
-  if (ativo) ativo.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  $('#chips [aria-pressed=true]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+}
+
+const CARTUCHO_GRANDE = `<svg viewBox="0 0 240 170" aria-hidden="true">
+  <rect x="20" y="30" width="80" height="100" rx="12" fill="#2e2a3d" transform="rotate(-8 60 80)"/>
+  <rect x="140" y="30" width="80" height="100" rx="12" fill="#2e2a3d" transform="rotate(8 180 80)"/>
+  <rect x="70" y="14" width="100" height="124" rx="14" fill="#4a4560"/>
+  <rect x="82" y="34" width="76" height="70" rx="8" fill="#ffc83d"/>
+  <path d="M108 86l12-24 12 24z" fill="#16131f"/>
+  <rect x="102" y="118" width="36" height="7" rx="3.5" fill="#2e2a3d"/>
+  <ellipse cx="120" cy="160" rx="80" ry="6" fill="#00000050"/></svg>`;
+
+function ecraConfigurar() {
+  $('#main').innerHTML = `<div class="vazio-box">${CARTUCHO_GRANDE}
+    <h2>Falta ligar a Arcada ao OneDrive</h2>
+    <p>A app ainda não tem o identificador da Microsoft. Quem a instalou tem de o pôr no ficheiro <code>config.js</code>.</p></div>`;
+}
+
+function ecraEntrar(msg) {
+  $('#main').innerHTML = `<div class="vazio-box">${CARTUCHO_GRANDE}
+    <h2>Os teus jogos vivem no OneDrive</h2>
+    <p>Liga a tua conta Microsoft pessoal. A Arcada só tem acesso à pasta <b>Apps/Arcada</b>, onde ficam os jogos e os saves.</p>
+    ${msg ? `<p style="color:var(--perigo)">${esc(msg)}</p>` : ''}
+    <button class="b prim" type="button" data-acao="entrar" style="width:100%">Ligar o OneDrive</button></div>`;
 }
 
 function desenhar() {
+  $('#barraLib').hidden = $('#btnImp').hidden = $('#btnDef').hidden = false;
   desenharChips();
   const q = $('#pesq').value.trim().toLowerCase();
-  const main = $('#main');
+  const faixa = erroSessao ? `<div class="faixa"><span>A ligação ao OneDrive expirou.</span><button class="b" type="button" data-acao="entrar">Voltar a ligar</button></div>` : '';
 
   if (!jogos.length) {
-    main.innerHTML = `<div class="vazio-box">
-      <svg viewBox="0 0 240 170" aria-hidden="true">
-        <rect x="20" y="30" width="80" height="100" rx="12" fill="#2e2a3d" transform="rotate(-8 60 80)"/>
-        <rect x="140" y="30" width="80" height="100" rx="12" fill="#2e2a3d" transform="rotate(8 180 80)"/>
-        <rect x="70" y="14" width="100" height="124" rx="14" fill="#4a4560"/>
-        <rect x="82" y="34" width="76" height="70" rx="8" fill="#ffc83d"/>
-        <path d="M108 86l12-24 12 24z" fill="#16131f"/>
-        <rect x="102" y="118" width="36" height="7" rx="3.5" fill="#2e2a3d"/>
-        <ellipse cx="120" cy="160" rx="80" ry="6" fill="#00000050"/>
-      </svg>
-      <h2>A tua prateleira está vazia</h2>
-      <p>Importa os teus jogos a partir da app Ficheiros ou do iCloud Drive. A Arcada arruma-os por consola automaticamente.</p>
+    $('#main').innerHTML = faixa + `<div class="vazio-box">${CARTUCHO_GRANDE}
+      <h2>${aSincronizar ? 'A ler o teu OneDrive…' : 'A tua prateleira está vazia'}</h2>
+      <p>Põe os jogos nas pastas de cada consola em <b>OneDrive › Apps › Arcada</b> (do PC, do Mac ou do telemóvel), ou importa-os aqui.</p>
       <button class="b prim" type="button" data-acao="importar" style="width:100%">Importar jogos</button>
-      <div class="formatos">${CONSOLAS.map(c => `<div><b><span class="bola" style="width:10px;height:10px;border-radius:50%;background:${c.cor}"></span>${esc(c.nome)}</b><span>.${c.ext.join(' .')}</span></div>`).join('')}
-        <div><b>Pergunta a consola</b><span>.${EXT_AMBIGUAS.join(' .')}</span></div></div>
+      <div class="formatos">${CONSOLAS.map(c => `<div><b><span class="bola" style="width:10px;height:10px;border-radius:50%;background:${c.cor}"></span>${esc(c.nome)}</b><span>pasta <b>${c.id}</b> · .${c.ext.join(' .')}</span></div>`).join('')}</div>
     </div>`;
     return;
   }
 
   let lista = jogos.filter(j => !q || j.nome.toLowerCase().includes(q));
-  let html = '';
-
+  let html = faixa;
   if (filtro === 'todos') {
     const recentes = lista.filter(j => j.ultimo).sort((a, b) => b.ultimo - a.ultimo).slice(0, 10);
     if (recentes.length && !q) html += `<h2>Continuar a jogar</h2><div class="fila">${recentes.map(j => cartucho(j)).join('')}</div>`;
@@ -255,69 +287,97 @@ function desenhar() {
     else { lista = lista.filter(j => j.consola === filtro).sort(porNome); titulo = consola(filtro)?.nome || ''; }
     html += `<h2>${esc(titulo)} <span class="n">${lista.length}</span></h2>`;
     html += lista.length ? `<div class="grelha">${lista.map(j => cartucho(j)).join('')}</div>`
-      : `<p style="color:var(--mute)">${filtro === 'favoritos' ? 'Marca jogos com a estrela para aparecerem aqui.' : filtro === 'recentes' ? 'Os jogos que abrires aparecem aqui.' : 'Ainda não tens jogos desta consola.'}</p>`;
+      : `<p style="color:var(--mute)">${filtro === 'favoritos' ? 'Marca jogos com a estrela para aparecerem aqui.' : filtro === 'recentes' ? 'Os jogos que abrires aparecem aqui.' : `Ainda não tens jogos desta consola. Põe-nos na pasta <b>Apps/Arcada/${esc(filtro)}</b> do OneDrive.`}</p>`;
   }
-  if (q && !lista.length) html = `<p style="color:var(--mute)">Nenhum jogo encontrado para "${esc(q)}".</p>`;
-  main.innerHTML = html;
-}
-
-async function recarregar() {
-  jogos = await DB.todos();
-  desenhar();
-  atualizarEspaco();
+  if (q && !lista.length) html = faixa + `<p style="color:var(--mute)">Nenhum jogo encontrado para "${esc(q)}".</p>`;
+  $('#main').innerHTML = html;
 }
 
 async function atualizarEspaco() {
+  const t = await Cache.total().catch(() => 0);
+  $('#espaco').innerHTML = aSincronizar ? '<span class="sinc"><i></i>A sincronizar</span>'
+    : `<span class="det-esp">${jogos.length} jogo${jogos.length === 1 ? '' : 's'}<br>${tamanho(t)} no telemóvel</span>`;
+}
+
+// Lê as pastas do OneDrive e monta a biblioteca.
+async function sincronizar() {
+  aSincronizar = true; atualizarEspaco(); if (!jogos.length) desenhar();
   try {
-    const e = await navigator.storage.estimate();
-    $('#espaco').innerHTML = `${jogos.length} jogo${jogos.length === 1 ? '' : 's'}<br>${tamanho(e.usage)}`;
+    await Nuvem.prepararPastas(PASTAS);
+    const [meta, ...pastas] = await Promise.all([
+      Meta.carregar(),
+      ...CONSOLAS.map(c => Nuvem.listar(c.id)),
+      ...CONSOLAS.map(c => Nuvem.listar('capas/' + c.id)),
+    ]);
+    const capas = {};
+    CONSOLAS.forEach((c, i) => {
+      for (const it of pastas[CONSOLAS.length + i]) if (it.file) capas[c.id + '/' + semExt(it.name)] = { url: it['@microsoft.graph.downloadUrl'], id: it.id };
+    });
+    const novos = [];
+    CONSOLAS.forEach((c, i) => {
+      for (const it of pastas[i]) {
+        if (!it.file || NAO_JOGO.includes(extensao(it.name)) || it.name.startsWith('.')) continue;
+        const caminho = c.id + '/' + it.name;
+        const m = meta.jogos[caminho] || {};
+        const capa = capas[c.id + '/' + semExt(it.name)];
+        novos.push({ id: it.id, caminho, consola: c.id, ficheiro: it.name, tamanho: it.size, eTag: it.eTag,
+          nome: m.nome || nomeLimpo(it.name), fav: !!m.fav, ultimo: m.ultimo || 0, vezes: m.vezes || 0,
+          capa: capa?.url || null, capaId: capa?.id || null });
+      }
+    });
+    jogos = novos;
+    LS.gravar('arcada.lista', jogos);
+    erroSessao = false;
+    const enviados = await Saves.enviarPendentes();
+    if (enviados) aviso(`${enviados} save${enviados > 1 ? 's' : ''} enviado${enviados > 1 ? 's' : ''} para o OneDrive`);
   } catch (e) {
-    $('#espaco').textContent = `${jogos.length} jogos`;
+    if (e.sessao) erroSessao = true;
+    else aviso(navigator.onLine ? 'Erro ao ler o OneDrive: ' + (e.message || e) : 'Sem internet — a mostrar a última lista');
+  } finally {
+    aSincronizar = false;
+    emCache = await Cache.ids();
+    desenhar(); atualizarEspaco();
   }
 }
 
-// ---------- Avisos ----------
+// ---------- Avisos e folhas ----------
 let tAviso;
 function aviso(txt) {
   const a = $('#aviso');
-  a.textContent = txt;
-  a.classList.add('ver');
-  clearTimeout(tAviso);
-  tAviso = setTimeout(() => a.classList.remove('ver'), 3200);
+  a.textContent = txt; a.classList.add('ver');
+  clearTimeout(tAviso); tAviso = setTimeout(() => a.classList.remove('ver'), 3500);
 }
-
-// ---------- Folha ----------
+let atual = null, ocupado = false, cancelarImport = null;
 function abrirFolha(html) {
   $('#folha').innerHTML = '<div class="pega"></div>' + html;
-  $('#veu').classList.add('aberto');
-  $('#folha').classList.add('aberto');
+  $('#veu').classList.add('aberto'); $('#folha').classList.add('aberto');
 }
 function fecharFolha() {
-  $('#veu').classList.remove('aberto');
-  $('#folha').classList.remove('aberto');
+  $('#veu').classList.remove('aberto'); $('#folha').classList.remove('aberto');
   atual = null;
 }
 
-let atual = null;   // jogo aberto na folha
 function abrirJogo(id) {
   const j = jogos.find(x => x.id === id);
   if (!j) return;
   atual = j;
   const c = consola(j.consola);
+  const local = emCache.has(j.id);
   abrirFolha(`<div class="det">
       <div>${cartucho(j, false)}</div>
       <div><h3>${esc(j.nome)}</h3>
-        <div class="meta">${esc(c?.nome || '')}<br>${esc(tamanho(j.tamanho))}<br>${j.ultimo ? 'Jogado ' + quando(j.ultimo) : 'Nunca jogado'}${j.vezes ? ` · ${j.vezes}×` : ''}</div>
+        <div class="meta">${esc(c?.nome || '')}<br>${esc(tamanho(j.tamanho))} · ${local ? 'no telemóvel' : 'só no OneDrive'}<br>${j.ultimo ? 'Jogado ' + quando(j.ultimo) : 'Nunca jogado'}${j.vezes ? ` · ${j.vezes}×` : ''}</div>
       </div>
     </div>
     <div class="acoes">
-      <a class="b prim" href="jogar.html?id=${encodeURIComponent(j.id)}">${ICONE.play} Jogar</a>
+      <a class="b prim" href="jogar.html?id=${encodeURIComponent(j.id)}">${ICONE.play} Jogar${local ? '' : ` <small style="font-weight:500">(descarrega ${esc(tamanho(j.tamanho))})</small>`}</a>
       <div class="linha">
         <button class="b" type="button" data-acao="fav">${j.fav ? ICONE.estrela : ICONE.estrelaV} ${j.fav ? 'Favorito' : 'Favoritar'}</button>
         <button class="b" type="button" data-acao="capa">${ICONE.imagem} Capa</button>
         <button class="b" type="button" data-acao="editar">${ICONE.lapis} Editar</button>
       </div>
-      <button class="b perigo" type="button" data-acao="apagar">${ICONE.lixo} Apagar jogo</button>
+      ${local ? `<button class="b" type="button" data-acao="tirarLocal">Remover do telemóvel (fica no OneDrive)</button>` : ''}
+      <button class="b perigo" type="button" data-acao="apagar">${ICONE.lixo} Apagar do OneDrive</button>
     </div>`);
 }
 
@@ -326,129 +386,201 @@ function abrirEditar() {
   abrirFolha(`<h3 style="margin:0 0 4px">Editar jogo</h3>
     <div class="campo"><label for="eNome">Nome</label><input id="eNome" value="${esc(j.nome)}" maxlength="120"></div>
     <div class="campo"><label for="eCons">Consola</label><select id="eCons">${CONSOLAS.map(c => `<option value="${c.id}" ${c.id === j.consola ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></div>
-    ${j.capa ? `<button class="b" type="button" data-acao="semcapa" style="width:100%;margin-top:14px">Remover capa</button>` : ''}
-    <p class="dica">Ficheiro original: ${esc(j.ficheiro)}</p>
+    ${j.capaId ? `<button class="b" type="button" data-acao="semcapa" style="width:100%;margin-top:14px">Remover capa</button>` : ''}
+    <p class="dica">Ficheiro no OneDrive: Apps/Arcada/${esc(j.caminho)}<br>Mudar a consola move o ficheiro para a pasta dessa consola.</p>
     <div class="acoes"><button class="b prim" type="button" data-acao="guardarEd">Guardar</button></div>`);
   atual = j;
 }
 
-// ---------- Importar ----------
+async function abrirDefinicoes() {
+  const total = await Cache.total().catch(() => 0);
+  const pend = (await DB.todos('pendentes').catch(() => [])).length;
+  const lim = Cache.limite();
+  const opcoes = [[0, 'Só o jogo atual'], [1024 ** 3, '1 GB'], [2 * 1024 ** 3, '2 GB'], [5 * 1024 ** 3, '5 GB']];
+  abrirFolha(`<h3 style="margin:0 0 4px">Definições</h3>
+    <div class="sec"><h4>Espaço no telemóvel</h4>
+      <p>Os jogos são descarregados do OneDrive quando os abres e ficam guardados temporariamente. Os mais antigos são apagados sozinhos. Neste momento: <b>${esc(tamanho(total))}</b>.</p>
+      <div class="opcoes">${opcoes.map(([v, t]) => `<button class="chip" type="button" data-limite="${v}" aria-pressed="${lim === v}">${t}</button>`).join('')}</div>
+      <button class="b" type="button" data-acao="limparCache" style="width:100%;margin-top:12px">Apagar jogos do telemóvel</button></div>
+    <div class="sec"><h4>Saves</h4>
+      <p>Ficam em <b>OneDrive › Apps › Arcada › saves</b>. O OneDrive guarda versões antigas de cada ficheiro.${pend ? ` <b>${pend} por enviar</b> (sem rede quando gravaste).` : ' Está tudo enviado.'}</p>
+      ${pend ? `<button class="b" type="button" data-acao="enviarPend" style="width:100%;margin-top:12px">Enviar agora</button>` : ''}</div>
+    <div class="sec"><h4>Conta</h4>
+      <p>Ligado ao OneDrive. ${LS.ler('arcada.webUrl', '') ? `<a href="${esc(LS.ler('arcada.webUrl', ''))}" style="color:var(--acento)">Abrir a pasta da Arcada</a>` : ''}</p>
+      <button class="b perigo" type="button" data-acao="sair" style="width:100%;margin-top:12px">Desligar o OneDrive deste telemóvel</button></div>`);
+}
+
+// ---------- Importar (envia para o OneDrive) ----------
 async function importar(ficheiros) {
   const pendentes = [], ignorados = [];
   for (const f of ficheiros) {
     const c = detetarConsola(f.name);
-    if (c === undefined) ignorados.push(f.name);
-    else pendentes.push({ f, consola: c });
+    if (c === undefined) ignorados.push(f.name); else pendentes.push({ f, consola: c });
   }
   if (ignorados.length) aviso(`Ignorado${ignorados.length > 1 ? 's' : ''}: ${ignorados.join(', ')}`);
   if (!pendentes.length) return;
 
   const ambiguos = pendentes.filter(p => !p.consola);
   if (ambiguos.length) {
+    const ultima = LS.ler('arcada.ultimaCons', 'psx');
     await new Promise(resolve => {
       abrirFolha(`<h3 style="margin:0 0 4px">De que consola ${ambiguos.length > 1 ? 'são estes jogos' : 'é este jogo'}?</h3>
         <p class="dica" style="margin:0 0 8px">Ficheiros .zip, .iso ou .bin podem ser de várias consolas.</p>
         <div class="lista-imp">${ambiguos.map((p, i) => `<div class="item"><b>${esc(p.f.name)}</b>
           <select data-i="${i}" aria-label="Consola de ${esc(p.f.name)}" style="height:46px;width:100%;border-radius:10px;border:1px solid #ffffff1a;background:var(--bg2);padding:0 12px">
-            ${CONSOLAS.map(c => `<option value="${c.id}" ${c.id === (localStorage.getItem('arcada.ultimaCons') || 'psx') ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}
+            ${CONSOLAS.map(c => `<option value="${c.id}" ${c.id === ultima ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}
           </select></div>`).join('')}</div>
-        <div class="acoes"><button class="b prim" type="button" id="okCons">Importar</button></div>`);
+        <div class="acoes"><button class="b prim" type="button" id="okCons">Enviar para o OneDrive</button></div>`);
       $('#okCons').onclick = () => {
         document.querySelectorAll('#folha select[data-i]').forEach(s => { ambiguos[+s.dataset.i].consola = s.value; });
-        try { localStorage.setItem('arcada.ultimaCons', ambiguos[0].consola); } catch (e) {}
-        fecharFolha();
-        resolve();
+        LS.gravar('arcada.ultimaCons', ambiguos[0].consola);
+        cancelarImport = null; fecharFolha(); resolve();
       };
       cancelarImport = () => { ambiguos.forEach(p => { p.consola = false; }); resolve(); };
     });
-    cancelarImport = null;
   }
+  const aEnviar = pendentes.filter(p => p.consola);
+  if (!aEnviar.length) return;
 
-  const aImportar = pendentes.filter(p => p.consola);
-  if (!aImportar.length) return;
-  try { if (navigator.storage?.persist) await navigator.storage.persist(); } catch (e) {}
-
-  abrirFolha(`<h3 style="margin:0">A importar…</h3><p class="dica" id="progTxt"></p><div class="barra"><i id="progBar"></i></div>`);
-  let ok = 0;
-  for (let i = 0; i < aImportar.length; i++) {
-    const { f, consola: cons } = aImportar[i];
-    $('#progTxt').textContent = `${i + 1} de ${aImportar.length}: ${f.name}`;
-    $('#progBar').style.width = (i / aImportar.length * 100) + '%';
-    const jogo = { id: novoId(), nome: nomeLimpo(f.name), consola: cons, ficheiro: f.name, tamanho: f.size, adicionado: Date.now(), ultimo: 0, vezes: 0, fav: false };
+  ocupado = true;
+  abrirFolha(`<h3 style="margin:0">A enviar para o OneDrive…</h3><p class="dica" id="progTxt"></p><div class="barra"><i id="progBar"></i></div>
+    <p class="dica">Mantém a app aberta até terminar.</p>`);
+  const totalB = aEnviar.reduce((s, p) => s + p.f.size, 0);
+  let feito = 0, ok = 0;
+  for (let i = 0; i < aEnviar.length; i++) {
+    const { f, consola: cons } = aEnviar[i];
+    $('#progTxt').textContent = `${i + 1} de ${aEnviar.length}: ${f.name}`;
     try {
-      await DB.adicionar(jogo, f);
+      await Nuvem.enviar(`${cons}/${f.name}`, f, (n) => { $('#progBar').style.width = ((feito + n) / totalB * 100) + '%'; });
       ok++;
     } catch (e) {
-      aviso(`Não foi possível guardar ${f.name}: ${e.message || e}`);
+      aviso(`Falhou ${f.name}: ${e.message || e}`);
     }
+    feito += f.size;
   }
+  ocupado = false;
   fecharFolha();
   if (ok) {
-    if (aImportar.length === 1 || new Set(aImportar.map(p => p.consola)).size === 1) mudarFiltro(aImportar[0].consola);
-    aviso(`${ok} jogo${ok > 1 ? 's' : ''} importado${ok > 1 ? 's' : ''}`);
+    if (new Set(aEnviar.map(p => p.consola)).size === 1) mudarFiltro(aEnviar[0].consola);
+    aviso(`${ok} jogo${ok > 1 ? 's' : ''} no OneDrive`);
   }
-  await recarregar();
+  await sincronizar();
 }
-let cancelarImport = null;
 
 function mudarFiltro(f) {
-  filtro = f;
-  try { localStorage.setItem('arcada.filtro', f); } catch (e) {}
-  desenhar();
-  window.scrollTo({ top: 0 });
+  filtro = f; LS.gravar('arcada.filtro', f);
+  desenhar(); window.scrollTo({ top: 0 });
 }
 
 // ---------- Eventos ----------
 $('#btnImp').onclick = () => $('#fich').click();
+$('#btnDef').onclick = abrirDefinicoes;
 $('#fich').onchange = e => { const f = [...e.target.files]; e.target.value = ''; importar(f); };
 $('#pesq').oninput = desenhar;
 $('#chips').onclick = e => { const b = e.target.closest('[data-f]'); if (b) mudarFiltro(b.dataset.f); };
-$('#veu').onclick = () => { if (cancelarImport) { const c = cancelarImport; cancelarImport = null; fecharFolha(); c(); } else if (!$('#progBar')) fecharFolha(); };
+$('#veu').onclick = () => {
+  if (cancelarImport) { const c = cancelarImport; cancelarImport = null; fecharFolha(); c(); }
+  else if (!ocupado) fecharFolha();
+};
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#veu').click(); });
 
-$('#main').onclick = e => {
-  const cart = e.target.closest('.cart');
-  if (cart) return abrirJogo(cart.dataset.id);
-  if (e.target.closest('[data-acao=importar]')) $('#fich').click();
-};
+document.body.addEventListener('click', async e => {
+  if (e.target.closest('[data-acao=entrar]')) {
+    try { await Nuvem.entrar(); } catch (err) { aviso(err.message || String(err)); }
+  } else if (e.target.closest('#main [data-acao=importar]')) {
+    $('#fich').click();
+  }
+});
 
-$('#folha').onclick = async e => {
+$('#main').addEventListener('click', e => {
+  const cart = e.target.closest('.cart');
+  if (cart) abrirJogo(cart.dataset.id);
+});
+
+async function comEspera(fn) {
+  ocupado = true;
+  try { await fn(); } catch (err) { aviso(err.sessao ? 'Liga outra vez o OneDrive' : 'Não foi possível: ' + (err.message || err)); }
+  finally { ocupado = false; }
+}
+
+$('#folha').addEventListener('click', async e => {
+  const lim = e.target.closest('[data-limite]');
+  if (lim) {
+    LS.gravar('arcada.limite', +lim.dataset.limite);
+    await Cache.arrumar(); emCache = await Cache.ids(); desenhar(); atualizarEspaco(); abrirDefinicoes();
+    return;
+  }
   const b = e.target.closest('[data-acao]');
-  if (!b || !atual) return;
-  const j = atual;
+  if (!b) return;
   const acao = b.dataset.acao;
+
+  if (acao === 'limparCache') { await Cache.limpar(); emCache = await Cache.ids(); desenhar(); atualizarEspaco(); abrirDefinicoes(); aviso('Jogos apagados do telemóvel'); return; }
+  if (acao === 'enviarPend') { await comEspera(async () => { const n = await Saves.enviarPendentes(); aviso(n ? `${n} enviados` : 'Ainda sem ligação'); }); abrirDefinicoes(); return; }
+  if (acao === 'sair') {
+    if (!b.classList.contains('confirmar')) { b.classList.add('confirmar'); b.textContent = 'Toca outra vez para desligar'; return; }
+    Nuvem.sair(); await Cache.limpar(); jogos = []; LS.gravar('arcada.lista', []); fecharFolha(); arrancar(); return;
+  }
+
+  if (!atual) return;
+  const j = atual;
   if (acao === 'fav') {
-    j.fav = !j.fav; await DB.guardar(j); await recarregar(); abrirJogo(j.id);
+    j.fav = !j.fav; desenhar(); abrirJogo(j.id);
+    Meta.alterar(j.caminho, m => ({ ...m, fav: j.fav }));
   } else if (acao === 'capa') {
     $('#fichCapa').click();
   } else if (acao === 'editar') {
     abrirEditar();
+  } else if (acao === 'tirarLocal') {
+    await Cache.remover(j.id); emCache = await Cache.ids(); desenhar(); atualizarEspaco(); abrirJogo(j.id);
   } else if (acao === 'semcapa') {
-    delete j.capa; j.capaVersao = (j.capaVersao || 0) + 1; await DB.guardar(j); await recarregar(); abrirJogo(j.id);
+    await comEspera(async () => { await Nuvem.apagar(j.capaId); j.capa = j.capaId = null; desenhar(); abrirJogo(j.id); });
   } else if (acao === 'guardarEd') {
-    j.nome = $('#eNome').value.trim() || j.nome;
-    j.consola = $('#eCons').value;
-    await DB.guardar(j); await recarregar(); abrirJogo(j.id); aviso('Guardado');
+    const nome = $('#eNome').value.trim() || j.nome;
+    const cons = $('#eCons').value;
+    await comEspera(async () => {
+      b.textContent = 'A guardar…';
+      if (cons !== j.consola) {
+        const movido = await Nuvem.mover(j.id, cons);
+        const novoCaminho = cons + '/' + movido.name;
+        await Meta.renomearChave(j.caminho, novoCaminho);
+        Object.assign(j, { consola: cons, caminho: novoCaminho, ficheiro: movido.name });
+      }
+      j.nome = nome;
+      await Meta.alterar(j.caminho, m => ({ ...m, nome }));
+      LS.gravar('arcada.lista', jogos);
+      desenhar(); abrirJogo(j.id); aviso('Guardado');
+    });
   } else if (acao === 'apagar') {
     if (!b.classList.contains('confirmar')) {
       b.classList.add('confirmar');
-      b.innerHTML = `${ICONE.lixo} Toca outra vez para apagar`;
+      b.innerHTML = `${ICONE.lixo} Toca outra vez: apaga do OneDrive`;
       return;
     }
-    await DB.apagar(j.id); fecharFolha(); await recarregar(); aviso(`"${j.nome}" apagado`);
+    await comEspera(async () => {
+      await Nuvem.apagar(j.id);
+      await Cache.remover(j.id);
+      Meta.alterar(j.caminho, () => undefined);
+      jogos = jogos.filter(x => x.id !== j.id); LS.gravar('arcada.lista', jogos);
+      fecharFolha(); desenhar(); atualizarEspaco(); aviso(`"${j.nome}" apagado (os saves ficam)`);
+    });
   }
-};
+});
 
 $('#fichCapa').onchange = async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f || !atual) return;
   const j = atual;
-  j.capa = await reduzirImagem(f);
-  j.capaVersao = (j.capaVersao || 0) + 1;
-  await DB.guardar(j); await recarregar(); abrirJogo(j.id);
+  await comEspera(async () => {
+    aviso('A enviar a capa…');
+    const img = await reduzirImagem(f);
+    const it = await Nuvem.enviar(`capas/${j.consola}/${semExt(j.ficheiro)}.jpg`, img);
+    j.capaId = it.id;
+    j.capa = URL.createObjectURL(img);
+    desenhar(); if (atual === j) abrirJogo(j.id);
+  });
 };
 
-// Reduz a capa para no máximo 600px (poupa espaço no telemóvel)
+// Reduz a capa para no máximo 600px
 function reduzirImagem(f) {
   return new Promise(resolve => {
     const img = new Image();
@@ -466,12 +598,23 @@ function reduzirImagem(f) {
   });
 }
 
-// Voltar do jogo (bfcache) atualiza "jogado há…"
-window.addEventListener('pageshow', e => { if (e.persisted) recarregar(); });
+window.addEventListener('pageshow', e => { if (e.persisted && Nuvem.ligado()) sincronizar(); });
+window.addEventListener('online', () => { if (Nuvem.ligado()) Saves.enviarPendentes(); });
 
-recarregar().catch(e => {
-  $('#main').innerHTML = `<div class="vazio-box"><h2>Não foi possível abrir a biblioteca</h2><p>${esc(e.message || e)}</p><p>Se estás em navegação privada, abre a Arcada numa janela normal.</p></div>`;
-});
+async function arrancar() {
+  if (!Nuvem.configurado()) return ecraConfigurar();
+  try {
+    await Nuvem.tratarRetorno();
+  } catch (e) {
+    return ecraEntrar(e.message || String(e));
+  }
+  if (!Nuvem.ligado()) { $('#barraLib').hidden = $('#btnImp').hidden = $('#btnDef').hidden = true; $('#espaco').textContent = ''; return ecraEntrar(); }
+  emCache = await Cache.ids();
+  desenhar(); atualizarEspaco();
+  Nuvem.pastaRaiz().then(r => r?.webUrl && LS.gravar('arcada.webUrl', r.webUrl)).catch(() => {});
+  sincronizar();
+}
+arrancar();
 }
 </script>
 </body>

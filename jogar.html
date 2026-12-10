@@ -15,59 +15,173 @@ html,body{margin:0;height:100%;background:#000;color:#f3f0fa;overflow:hidden;fon
   display:flex;align-items:center;gap:4px;height:40px;padding:0 14px 0 10px;border-radius:999px;background:#ffffff1c;color:#fff;text-decoration:none;font-weight:600;font-size:15px;
   backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 #voltar svg{width:20px;height:20px}
-#estado{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:#a59fbb}
+#nuvem{position:fixed;z-index:10000;top:calc(env(safe-area-inset-top) + 14px);left:calc(env(safe-area-inset-left) + 140px);font-size:13px;color:#ffffffb0;pointer-events:none;transition:opacity .4s}
+#estado{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:#a59fbb;background:#16131f;z-index:9000}
 #estado h1{color:#fff;font-size:22px;margin:0 0 8px}
+#estado .barra{width:min(320px,80vw);height:8px;border-radius:4px;background:#2c2740;overflow:hidden;margin:16px auto 8px}
+#estado .barra i{display:block;height:100%;width:0;background:#ffc83d;transition:width .2s}
 </style>
 </head>
 <body>
 <div id="jogo"></div>
-<div id="estado"><div><h1>A carregar…</h1></div></div>
+<div id="estado"><div><h1 id="eTit">A preparar…</h1><p id="eTxt"></p><div class="barra" id="eBarra" hidden><i></i></div></div></div>
 <a id="voltar" href="./"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Biblioteca</a>
+<div id="nuvem" aria-live="polite"></div>
 
+<script src="config.js"></script>
+<script src="nuvem.js"></script>
 <script src="app.js"></script>
 <script>
 {
-const estado = document.getElementById('estado');
-function erro(titulo, txt) {
-  estado.innerHTML = `<div><h1>${esc(titulo)}</h1><p>${esc(txt)}</p></div>`;
+const $ = s => document.querySelector(s);
+const estado = $('#estado');
+function mostrar(tit, txt, prog) {
   if (!estado.isConnected) document.body.appendChild(estado);
+  $('#eTit').textContent = tit;
+  $('#eTxt').textContent = txt || '';
+  $('#eBarra').hidden = prog == null;
+  if (prog != null) $('#eBarra i').style.width = Math.round(prog * 100) + '%';
+}
+let tNuvem;
+function nuvem(txt, fixo) {
+  const n = $('#nuvem');
+  n.textContent = txt; n.style.opacity = 1;
+  clearTimeout(tNuvem);
+  if (!fixo) tNuvem = setTimeout(() => { n.style.opacity = 0; }, 2500);
+}
+const msgEmu = t => { try { window.EJS_emulator?.displayMessage(t, 2500); } catch (e) {} };
+
+// Fila de envios: os saves vão um de cada vez, pela ordem em que foram feitos.
+let fila = Promise.resolve();
+function enviarSave(caminho, dados, rotulo) {
+  fila = fila.then(async () => {
+    nuvem('A guardar no OneDrive…', true);
+    const ok = await Saves.enviar(caminho, dados);
+    nuvem(ok ? `${rotulo} guardado no OneDrive ✓` : `Sem rede: ${rotulo.toLowerCase()} fica para enviar depois`);
+    return ok;
+  });
+  return fila;
 }
 
 (async () => {
   const id = new URLSearchParams(location.search).get('id');
-  const jogo = id && await DB.jogo(id);
-  if (!jogo) return erro('Jogo não encontrado', 'Volta à biblioteca e escolhe outro jogo.');
-  const c = consola(jogo.consola);
-  if (!c) return erro('Consola não suportada', jogo.consola);
-  const blob = await DB.ficheiro(id);
-  if (!blob) return erro('Ficheiro em falta', 'O ficheiro deste jogo já não está guardado. Apaga-o e importa de novo.');
+  if (!Nuvem.ligado()) return mostrar('Liga o OneDrive', 'Volta à biblioteca e liga a tua conta.');
 
-  document.title = jogo.nome + ' — Arcada';
-  estado.remove();
+  // Informação do jogo: da lista guardada ou, se faltar, do OneDrive.
+  let j = LS.ler('arcada.lista', []).find(x => x.id === id);
+  let it = null;
+  try { it = await Nuvem.itemPorId(id); } catch (e) {}
+  if (it) {
+    const pasta = decodeURIComponent((it.parentReference?.path || '').split('/').pop());
+    j = { ...(j || {}), id, ficheiro: it.name, tamanho: it.size, eTag: it.eTag, consola: consola(pasta) ? pasta : j?.consola,
+      caminho: pasta + '/' + it.name, nome: j?.nome || nomeLimpo(it.name) };
+  }
+  if (!j) return mostrar('Jogo não encontrado', 'Volta à biblioteca: pode ter sido apagado ou estás sem internet.');
+  const c = consola(j.consola);
+  if (!c) return mostrar('Consola não suportada', j.consola || '');
+  document.title = j.nome + ' — Arcada';
+  const caminhoSrm = Saves.caminho(c.id, j.ficheiro, 'srm');
+  const caminhoState = Saves.caminho(c.id, j.ficheiro, 'state');
 
-  // Configuração do EmulatorJS
+  // Jogo: cache do telemóvel ou OneDrive. Save: pendente (mais recente) ou OneDrive.
+  mostrar(j.nome, 'A preparar…');
+  const [blob, srm] = await Promise.all([
+    (async () => {
+      let b = await Cache.obter(id, j.eTag).catch(() => null);
+      if (b) return b;
+      if (!it) { b = await Cache.obter(id).catch(() => null); if (b) return b; throw new Error('Sem internet e o jogo não está no telemóvel.'); }
+      mostrar(j.nome, `A descarregar do OneDrive (${tamanho(j.tamanho)})`, 0);
+      b = await Nuvem.descarregarItem(it, (n, t) => mostrar(j.nome, `A descarregar do OneDrive: ${tamanho(n)} de ${tamanho(t)}`, t ? n / t : 0));
+      await Cache.guardar(id, it.eTag, b).catch(() => {});
+      return b;
+    })(),
+    (async () => {
+      const p = await DB.obter('pendentes', caminhoSrm).catch(() => null);
+      if (p) return new Uint8Array(await p.blob.arrayBuffer());
+      try { const b = await Nuvem.descarregar(caminhoSrm); return b ? new Uint8Array(await b.arrayBuffer()) : null; }
+      catch (e) { return null; }
+    })(),
+  ]);
+
+  mostrar(j.nome, 'A arrancar o emulador…');
+  let ultimaImpressao = srm ? impressao(srm) : null;
+
   window.EJS_player = '#jogo';
   window.EJS_core = c.core;
-  window.EJS_gameUrl = new File([blob], jogo.ficheiro);   // o nome mantém a extensão (.chd, .sfc, ...)
-  window.EJS_gameName = 'arcada-' + jogo.id;               // chave estável para os saves
+  window.EJS_gameUrl = new File([blob], j.ficheiro);
+  window.EJS_gameName = 'arcada-' + c.id + '-' + semExt(j.ficheiro);
   window.EJS_pathtodata = EJS_DATA;
   window.EJS_language = 'pt-BR';
   window.EJS_color = c.cor;
   window.EJS_backgroundColor = '#000000';
   window.EJS_startButtonName = 'Jogar';
-  window.EJS_onGameStart = async () => {
-    const j = await DB.jogo(id);
-    if (!j) return;
-    j.ultimo = Date.now();
-    j.vezes = (j.vezes || 0) + 1;
-    await DB.guardar(j);
+  window.EJS_ready = () => estado.remove();
+
+  // Save state (menu do emulador) -> OneDrive
+  window.EJS_onSaveState = ({ state }) => {
+    msgEmu('A guardar no OneDrive…');
+    enviarSave(caminhoState, state, 'Save state').then(ok => msgEmu(ok ? 'Save state guardado no OneDrive' : 'Sem rede: será enviado depois'));
   };
+  window.EJS_onLoadState = async () => {
+    msgEmu('A carregar do OneDrive…');
+    try {
+      const p = await DB.obter('pendentes', caminhoState).catch(() => null);
+      const b = p ? p.blob : await Nuvem.descarregar(caminhoState);
+      if (!b) return msgEmu('Ainda não há save state deste jogo');
+      EJS_emulator.gameManager.loadState(new Uint8Array(await b.arrayBuffer()));
+      msgEmu('Save state carregado');
+    } catch (e) { msgEmu('Não foi possível carregar: ' + (e.message || e)); }
+  };
+
+  window.EJS_onGameStart = () => {
+    const emu = window.EJS_emulator, gm = emu.gameManager;
+    // 1) Põe o save da cloud no emulador e reinicia o jogo para o ler.
+    if (srm) {
+      try {
+        const path = gm.getSaveFilePath();
+        let cp = '';
+        for (const parte of path.split('/').slice(0, -1)) {
+          if (!parte) continue;
+          cp += '/' + parte;
+          if (!gm.FS.analyzePath(cp).exists) gm.FS.mkdir(cp);
+        }
+        if (gm.FS.analyzePath(path).exists) gm.FS.unlink(path);
+        gm.FS.writeFile(path, srm);
+        gm.loadSaveFiles();
+        gm.restart();
+        nuvem('Save carregado do OneDrive ✓');
+      } catch (e) { nuvem('Não consegui carregar o save: ' + (e.message || e)); }
+    }
+    // 2) Sempre que o emulador grava o save do jogo, envia se tiver mudado.
+    emu.on('saveSaveFiles', dados => {
+      if (!dados || !dados.length) return;
+      const imp = impressao(dados);
+      if (imp === ultimaImpressao) return;
+      ultimaImpressao = imp;
+      enviarSave(caminhoSrm, new Uint8Array(dados), 'Save');
+    });
+    setInterval(() => { try { gm.saveSaveFiles(); } catch (e) {} }, 15000);
+    // 3) Registo de "jogado".
+    Meta.alterar(j.caminho, m => ({ ...m, ultimo: Date.now(), vezes: (m.vezes || 0) + 1 })).catch(() => {});
+  };
+
+  function gravarAgora() {
+    try { if (window.EJS_emulator?.started) EJS_emulator.gameManager.saveSaveFiles(); } catch (e) {}
+    return fila;
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') gravarAgora(); });
+  $('#voltar').addEventListener('click', async e => {
+    e.preventDefault();
+    nuvem('A guardar…', true);
+    await Promise.race([gravarAgora(), new Promise(ok => setTimeout(ok, 10000))]);
+    location.href = './';
+  });
 
   const s = document.createElement('script');
   s.src = EJS_DATA + 'loader.js';
-  s.onerror = () => erro('Sem ligação', 'O motor de emulação precisa de internet na primeira vez que abres cada consola.');
+  s.onerror = () => mostrar('Sem ligação', 'O motor de emulação precisa de internet na primeira vez que abres cada consola.');
   document.body.appendChild(s);
-})().catch(e => erro('Algo correu mal', e.message || String(e)));
+})().catch(e => mostrar('Algo correu mal', e.sessao ? 'A ligação ao OneDrive expirou. Volta à biblioteca para ligar outra vez.' : (e.message || String(e))));
 }
 </script>
 </body>
