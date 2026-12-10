@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>A jogar — Arcada</title>
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+html,body{margin:0;height:100%;background:#000;color:#f3f0fa;overflow:hidden;font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+#jogo{position:fixed;top:env(safe-area-inset-top);right:env(safe-area-inset-right);bottom:env(safe-area-inset-bottom);left:env(safe-area-inset-left)}
+#voltar{position:fixed;z-index:10000;top:calc(env(safe-area-inset-top) + 8px);left:calc(env(safe-area-inset-left) + 8px);
+  display:flex;align-items:center;gap:4px;height:40px;padding:0 14px 0 10px;border-radius:999px;background:#ffffff1c;color:#fff;text-decoration:none;font-weight:600;font-size:15px;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#voltar svg{width:20px;height:20px}
+#estado{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:#a59fbb}
+#estado h1{color:#fff;font-size:22px;margin:0 0 8px}
+</style>
+</head>
+<body>
+<div id="jogo"></div>
+<div id="estado"><div><h1>A carregar…</h1></div></div>
+<a id="voltar" href="./"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Biblioteca</a>
+
+<script src="app.js"></script>
+<script>
+{
+const estado = document.getElementById('estado');
+function erro(titulo, txt) {
+  estado.innerHTML = `<div><h1>${esc(titulo)}</h1><p>${esc(txt)}</p></div>`;
+  if (!estado.isConnected) document.body.appendChild(estado);
+}
+
+(async () => {
+  const id = new URLSearchParams(location.search).get('id');
+  const jogo = id && await DB.jogo(id);
+  if (!jogo) return erro('Jogo não encontrado', 'Volta à biblioteca e escolhe outro jogo.');
+  const c = consola(jogo.consola);
+  if (!c) return erro('Consola não suportada', jogo.consola);
+  const blob = await DB.ficheiro(id);
+  if (!blob) return erro('Ficheiro em falta', 'O ficheiro deste jogo já não está guardado. Apaga-o e importa de novo.');
+
+  document.title = jogo.nome + ' — Arcada';
+  estado.remove();
+
+  // Configuração do EmulatorJS
+  window.EJS_player = '#jogo';
+  window.EJS_core = c.core;
+  window.EJS_gameUrl = new File([blob], jogo.ficheiro);   // o nome mantém a extensão (.chd, .sfc, ...)
+  window.EJS_gameName = 'arcada-' + jogo.id;               // chave estável para os saves
+  window.EJS_pathtodata = EJS_DATA;
+  window.EJS_language = 'pt-BR';
+  window.EJS_color = c.cor;
+  window.EJS_backgroundColor = '#000000';
+  window.EJS_startButtonName = 'Jogar';
+  window.EJS_onGameStart = async () => {
+    const j = await DB.jogo(id);
+    if (!j) return;
+    j.ultimo = Date.now();
+    j.vezes = (j.vezes || 0) + 1;
+    await DB.guardar(j);
+  };
+
+  const s = document.createElement('script');
+  s.src = EJS_DATA + 'loader.js';
+  s.onerror = () => erro('Sem ligação', 'O motor de emulação precisa de internet na primeira vez que abres cada consola.');
+  document.body.appendChild(s);
+})().catch(e => erro('Algo correu mal', e.message || String(e)));
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Arcada</title>
+<meta name="theme-color" content="#16131f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Arcada">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<style>
+/* VOICE: sala de jogos à noite, divertida mas arrumada
+   IDEA: uma prateleira de cartuchos; cada jogo é um cartucho com etiqueta
+   PICTURE: a grelha de cartuchos é a própria app
+   COLOUR and TYPE: fundo tinta-roxo, cor própria de cada consola nas etiquetas, acento amarelo-moeda; fonte do sistema
+   LAYOUT: cabeçalho fixo com pesquisa e separadores; grelha 2-6 colunas; folhas que sobem de baixo */
+:root{color-scheme:dark;--bg:#16131f;--bg2:#211d2e;--bg3:#2c2740;--ink:#f3f0fa;--mute:#a59fbb;--acento:#ffc83d;--perigo:#ff6b6b;
+  --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acento);outline-offset:2px}
+
+header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  padding:calc(var(--st) + 12px) calc(var(--sr) + 16px) 10px calc(var(--sl) + 16px);border-bottom:1px solid #ffffff10}
+.topo{display:flex;align-items:center;gap:12px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:24px;letter-spacing:-.02em;margin:0;flex:1}
+.logo svg{width:34px;height:34px;flex:none}
+.espaco{font-size:13px;color:var(--mute);text-align:right;line-height:1.2}
+.btn-imp{display:flex;align-items:center;gap:6px;background:var(--acento);color:#241c00;border:0;border-radius:999px;padding:0 16px;height:44px;font-weight:700;white-space:nowrap}
+.btn-imp svg{width:18px;height:18px}
+.pesquisa{margin-top:10px;position:relative}
+.pesquisa input{width:100%;height:44px;border-radius:12px;border:1px solid #ffffff14;background:var(--bg2);padding:0 14px 0 40px;font-size:16px}
+.pesquisa svg{position:absolute;left:12px;top:12px;width:20px;height:20px;color:var(--mute)}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:10px calc(-16px - var(--sr)) 0 calc(-16px - var(--sl));padding:0 calc(16px + var(--sr)) 2px calc(16px + var(--sl))}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;height:38px;padding:0 14px;border-radius:999px;border:1px solid #ffffff18;background:var(--bg2);display:flex;align-items:center;gap:7px;font-size:15px;white-space:nowrap}
+.chip .bola{width:10px;height:10px;border-radius:50%}
+.chip .n{color:var(--mute);font-size:13px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip[aria-pressed=true] .n{color:#5c5670}
+.chip.vazio{opacity:.45}
+
+main{padding:16px calc(var(--sr) + 16px) calc(var(--sb) + 40px) calc(var(--sl) + 16px);max-width:1240px;margin:0 auto}
+h2{font-size:20px;margin:22px 0 12px;display:flex;align-items:center;gap:8px}
+h2:first-child{margin-top:4px}
+h2 .n{font-weight:500;color:var(--mute);font-size:15px}
+.grelha{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px 14px}
+@media(max-width:420px){.grelha{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px}}
+.fila{display:grid;grid-auto-flow:column;grid-auto-columns:140px;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:none}
+.fila::-webkit-scrollbar{display:none}
+.fila>*{scroll-snap-align:start}
+
+/* Cartucho */
+.cart{display:block;width:100%;border:0;padding:0;background:none;text-align:left}
+.casca{position:relative;aspect-ratio:5/6;border-radius:14px 14px 8px 8px;background:linear-gradient(180deg,#4a4560,#2e2a3d);padding:12% 9% 16%;
+  box-shadow:inset 0 2px 0 #ffffff22,inset 0 -6px 0 #00000040,0 8px 18px #00000055;transition:transform .15s}
+.casca::before{content:"";position:absolute;left:9%;right:9%;top:4.5%;height:3%;border-radius:4px;background:repeating-linear-gradient(90deg,#00000045 0 6%,transparent 6% 10%)}
+.casca::after{content:"";position:absolute;left:30%;right:30%;bottom:5%;height:5%;border-radius:3px;background:#00000040}
+.cart:active .casca{transform:scale(.96)}
+@media(hover:hover){.cart:hover .casca{transform:translateY(-3px)}}
+.etiq{height:100%;border-radius:6px;overflow:hidden;position:relative;background:var(--c);display:flex;flex-direction:column;justify-content:flex-end;padding:10px;
+  box-shadow:inset 0 0 0 2px #ffffff20}
+.etiq.padrao{background:radial-gradient(120% 80% at 0% 0%,#ffffff40,transparent 60%),linear-gradient(160deg,var(--c),color-mix(in srgb,var(--c) 55%,#000))}
+.etiq img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.etiq .tit{position:relative;font-weight:800;font-size:clamp(14px,3.6vw,17px);line-height:1.1;color:#fff;text-shadow:0 1px 3px #0008;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.etiq .marca{position:absolute;top:8px;left:8px;font-size:11px;font-weight:800;background:#000000a0;color:#fff;border-radius:5px;padding:2px 6px}
+.fav{position:absolute;top:8px;right:8px;color:var(--acento);filter:drop-shadow(0 1px 2px #000)}
+.fav svg{width:18px;height:18px;display:block}
+.legenda{margin-top:8px;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.legenda small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+
+/* Vazio */
+.vazio-box{text-align:center;padding:40px 16px;max-width:520px;margin:0 auto}
+.vazio-box svg{width:min(240px,70vw);height:auto}
+.vazio-box h2{justify-content:center;font-size:24px;margin:18px 0 8px}
+.vazio-box p{color:var(--mute);margin:0 0 18px}
+.formatos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;text-align:left;margin-top:24px}
+.formatos div{background:var(--bg2);border-radius:10px;padding:10px 12px;font-size:14px}
+.formatos b{display:flex;align-items:center;gap:6px}
+.formatos span{color:var(--mute);font-size:13px}
+
+/* Folha (bottom sheet) */
+.veu{position:fixed;inset:0;background:#000000a0;z-index:50;opacity:0;pointer-events:none;transition:opacity .2s}
+.veu.aberto{opacity:1;pointer-events:auto}
+.folha{position:fixed;left:0;right:0;bottom:0;z-index:51;background:var(--bg2);border-radius:22px 22px 0 0;max-height:88vh;overflow:auto;
+  padding:10px calc(var(--sr) + 20px) calc(var(--sb) + 20px) calc(var(--sl) + 20px);transform:translateY(105%);transition:transform .25s cubic-bezier(.2,.8,.2,1);max-width:640px;margin:0 auto}
+.folha.aberto{transform:none}
+.pega{width:40px;height:5px;border-radius:3px;background:#ffffff30;margin:0 auto 14px}
+.det{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;align-items:start}
+.det h3{font-size:22px;line-height:1.15;margin:4px 0 6px;overflow-wrap:anywhere}
+.det .meta{color:var(--mute);font-size:14px}
+.acoes{display:grid;gap:10px;margin-top:20px}
+.acoes .linha{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.b{height:48px;border-radius:12px;border:0;background:var(--bg3);font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;text-decoration:none;color:var(--ink)}
+.b svg{width:20px;height:20px;flex:none}
+.b.prim{background:var(--acento);color:#241c00;font-size:17px;height:54px}
+.b.perigo{color:var(--perigo)}
+.b.perigo.confirmar{background:var(--perigo);color:#fff}
+.campo{display:grid;gap:6px;margin-top:14px}
+.campo label{font-size:14px;color:var(--mute)}
+.campo input,.campo select{height:46px;border-radius:10px;border:1px solid #ffffff1a;background:var(--bg);padding:0 12px;font-size:16px;width:100%}
+.lista-imp{display:grid;gap:12px;margin:8px 0 16px}
+.lista-imp .item{background:var(--bg);border-radius:12px;padding:12px}
+.lista-imp .item b{display:block;overflow-wrap:anywhere;font-size:15px;margin-bottom:8px}
+.dica{font-size:13px;color:var(--mute);margin:12px 0 0}
+
+/* Progresso e avisos */
+.aviso{position:fixed;left:50%;bottom:calc(var(--sb) + 20px);transform:translate(-50%,150%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;
+  z-index:60;transition:transform .25s;max-width:calc(100vw - 32px);box-shadow:0 10px 30px #0008}
+.aviso.ver{transform:translate(-50%,0)}
+.barra{height:6px;border-radius:3px;background:var(--bg3);overflow:hidden;margin-top:12px}
+.barra i{display:block;height:100%;background:var(--acento);width:0;transition:width .2s}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="topo">
+    <h1 class="logo">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="4" width="52" height="56" rx="10" fill="#4a4560"/><rect x="13" y="14" width="38" height="32" rx="5" fill="#ffc83d"/><path d="M22 38l10-18 10 18z" fill="#16131f"/><rect x="24" y="51" width="16" height="4" rx="2" fill="#2e2a3d"/></svg>
+      Arcada
+    </h1>
+    <div class="espaco" id="espaco"></div>
+    <button class="btn-imp" id="btnImp" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      Importar
+    </button>
+  </div>
+  <div class="pesquisa">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+    <input id="pesq" type="search" placeholder="Procurar jogo" autocomplete="off" aria-label="Procurar jogo">
+  </div>
+  <nav class="chips" id="chips" aria-label="Consolas"></nav>
+</header>
+
+<main id="main"></main>
+
+<input type="file" id="fich" multiple hidden>
+<input type="file" id="fichCapa" accept="image/*" hidden>
+
+<div class="veu" id="veu"></div>
+<section class="folha" id="folha" role="dialog" aria-modal="true" aria-label="Detalhes"></section>
+<div class="aviso" id="aviso" role="status"></div>
+
+<script src="app.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const ICONE = {
+  estrela: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z"/></svg>',
+  estrelaV: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z"/></svg>',
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
+  imagem: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>',
+  lapis: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+  lixo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+};
+
+let jogos = [];
+let filtro = 'todos';
+try { filtro = localStorage.getItem('arcada.filtro') || 'todos'; } catch (e) {}
+const urlsCapa = new Map();   // id -> objectURL da capa
+
+function urlCapa(j) {
+  if (!j.capa) return null;
+  const chave = j.id + ':' + (j.capaVersao || 0);
+  if (!urlsCapa.has(chave)) urlsCapa.set(chave, URL.createObjectURL(j.capa));
+  return urlsCapa.get(chave);
+}
+
+function cartucho(j, legenda = true) {
+  const c = consola(j.consola) || { cor: '#555', curto: '?' };
+  const capa = urlCapa(j);
+  return `<button class="cart" type="button" data-id="${esc(j.id)}" aria-label="${esc(j.nome)}">
+    <div class="casca"><div class="etiq ${capa ? '' : 'padrao'}" style="--c:${c.cor}">
+      ${capa ? `<img src="${capa}" alt="" loading="lazy">` : `<span class="tit">${esc(j.nome)}</span>`}
+      <span class="marca">${esc(c.curto)}</span>
+      ${j.fav ? `<span class="fav">${ICONE.estrela}</span>` : ''}
+    </div></div>
+    ${legenda ? `<div class="legenda">${esc(j.nome)}<small>${j.ultimo ? 'Jogado ' + quando(j.ultimo) : 'Nunca jogado'}</small></div>` : ''}
+  </button>`;
+}
+
+function quando(t) {
+  const d = (Date.now() - t) / 1000;
+  if (d < 90) return 'agora mesmo';
+  if (d < 3600) return 'há ' + Math.round(d / 60) + ' min';
+  if (d < 86400) return 'há ' + Math.round(d / 3600) + ' h';
+  if (d < 86400 * 2) return 'ontem';
+  if (d < 86400 * 30) return 'há ' + Math.round(d / 86400) + ' dias';
+  return new Date(t).toLocaleDateString('pt-PT');
+}
+
+const porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt', { sensitivity: 'base' });
+
+function desenharChips() {
+  const n = id => jogos.filter(j => j.consola === id).length;
+  const fav = jogos.filter(j => j.fav).length;
+  const itens = [
+    { id: 'todos', nome: 'Todos', n: jogos.length },
+    { id: 'recentes', nome: 'Recentes', n: jogos.filter(j => j.ultimo).length },
+    { id: 'favoritos', nome: 'Favoritos', n: fav },
+    ...CONSOLAS.map(c => ({ id: c.id, nome: c.curto, n: n(c.id), cor: c.cor, titulo: c.nome })),
+  ];
+  $('#chips').innerHTML = itens.map(i => `<button class="chip ${i.n ? '' : 'vazio'}" type="button" data-f="${i.id}" aria-pressed="${filtro === i.id}" ${i.titulo ? `title="${esc(i.titulo)}"` : ''}>
+    ${i.cor ? `<span class="bola" style="background:${i.cor}"></span>` : ''}${esc(i.nome)}<span class="n">${i.n}</span></button>`).join('');
+  const ativo = $('#chips [aria-pressed=true]');
+  if (ativo) ativo.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+}
+
+function desenhar() {
+  desenharChips();
+  const q = $('#pesq').value.trim().toLowerCase();
+  const main = $('#main');
+
+  if (!jogos.length) {
+    main.innerHTML = `<div class="vazio-box">
+      <svg viewBox="0 0 240 170" aria-hidden="true">
+        <rect x="20" y="30" width="80" height="100" rx="12" fill="#2e2a3d" transform="rotate(-8 60 80)"/>
+        <rect x="140" y="30" width="80" height="100" rx="12" fill="#2e2a3d" transform="rotate(8 180 80)"/>
+        <rect x="70" y="14" width="100" height="124" rx="14" fill="#4a4560"/>
+        <rect x="82" y="34" width="76" height="70" rx="8" fill="#ffc83d"/>
+        <path d="M108 86l12-24 12 24z" fill="#16131f"/>
+        <rect x="102" y="118" width="36" height="7" rx="3.5" fill="#2e2a3d"/>
+        <ellipse cx="120" cy="160" rx="80" ry="6" fill="#00000050"/>
+      </svg>
+      <h2>A tua prateleira está vazia</h2>
+      <p>Importa os teus jogos a partir da app Ficheiros ou do iCloud Drive. A Arcada arruma-os por consola automaticamente.</p>
+      <button class="b prim" type="button" data-acao="importar" style="width:100%">Importar jogos</button>
+      <div class="formatos">${CONSOLAS.map(c => `<div><b><span class="bola" style="width:10px;height:10px;border-radius:50%;background:${c.cor}"></span>${esc(c.nome)}</b><span>.${c.ext.join(' .')}</span></div>`).join('')}
+        <div><b>Pergunta a consola</b><span>.${EXT_AMBIGUAS.join(' .')}</span></div></div>
+    </div>`;
+    return;
+  }
+
+  let lista = jogos.filter(j => !q || j.nome.toLowerCase().includes(q));
+  let html = '';
+
+  if (filtro === 'todos') {
+    const recentes = lista.filter(j => j.ultimo).sort((a, b) => b.ultimo - a.ultimo).slice(0, 10);
+    if (recentes.length && !q) html += `<h2>Continuar a jogar</h2><div class="fila">${recentes.map(j => cartucho(j)).join('')}</div>`;
+    for (const c of CONSOLAS) {
+      const dela = lista.filter(j => j.consola === c.id).sort(porNome);
+      if (dela.length) html += `<h2><span class="bola" style="width:12px;height:12px;border-radius:50%;background:${c.cor}"></span>${esc(c.nome)} <span class="n">${dela.length}</span></h2><div class="grelha">${dela.map(j => cartucho(j)).join('')}</div>`;
+    }
+  } else {
+    let titulo;
+    if (filtro === 'recentes') { lista = lista.filter(j => j.ultimo).sort((a, b) => b.ultimo - a.ultimo); titulo = 'Recentes'; }
+    else if (filtro === 'favoritos') { lista = lista.filter(j => j.fav).sort(porNome); titulo = 'Favoritos'; }
+    else { lista = lista.filter(j => j.consola === filtro).sort(porNome); titulo = consola(filtro)?.nome || ''; }
+    html += `<h2>${esc(titulo)} <span class="n">${lista.length}</span></h2>`;
+    html += lista.length ? `<div class="grelha">${lista.map(j => cartucho(j)).join('')}</div>`
+      : `<p style="color:var(--mute)">${filtro === 'favoritos' ? 'Marca jogos com a estrela para aparecerem aqui.' : filtro === 'recentes' ? 'Os jogos que abrires aparecem aqui.' : 'Ainda não tens jogos desta consola.'}</p>`;
+  }
+  if (q && !lista.length) html = `<p style="color:var(--mute)">Nenhum jogo encontrado para "${esc(q)}".</p>`;
+  main.innerHTML = html;
+}
+
+async function recarregar() {
+  jogos = await DB.todos();
+  desenhar();
+  atualizarEspaco();
+}
+
+async function atualizarEspaco() {
+  try {
+    const e = await navigator.storage.estimate();
+    $('#espaco').innerHTML = `${jogos.length} jogo${jogos.length === 1 ? '' : 's'}<br>${tamanho(e.usage)}`;
+  } catch (e) {
+    $('#espaco').textContent = `${jogos.length} jogos`;
+  }
+}
+
+// ---------- Avisos ----------
+let tAviso;
+function aviso(txt) {
+  const a = $('#aviso');
+  a.textContent = txt;
+  a.classList.add('ver');
+  clearTimeout(tAviso);
+  tAviso = setTimeout(() => a.classList.remove('ver'), 3200);
+}
+
+// ---------- Folha ----------
+function abrirFolha(html) {
+  $('#folha').innerHTML = '<div class="pega"></div>' + html;
+  $('#veu').classList.add('aberto');
+  $('#folha').classList.add('aberto');
+}
+function fecharFolha() {
+  $('#veu').classList.remove('aberto');
+  $('#folha').classList.remove('aberto');
+  atual = null;
+}
+
+let atual = null;   // jogo aberto na folha
+function abrirJogo(id) {
+  const j = jogos.find(x => x.id === id);
+  if (!j) return;
+  atual = j;
+  const c = consola(j.consola);
+  abrirFolha(`<div class="det">
+      <div>${cartucho(j, false)}</div>
+      <div><h3>${esc(j.nome)}</h3>
+        <div class="meta">${esc(c?.nome || '')}<br>${esc(tamanho(j.tamanho))}<br>${j.ultimo ? 'Jogado ' + quando(j.ultimo) : 'Nunca jogado'}${j.vezes ? ` · ${j.vezes}×` : ''}</div>
+      </div>
+    </div>
+    <div class="acoes">
+      <a class="b prim" href="jogar.html?id=${encodeURIComponent(j.id)}">${ICONE.play} Jogar</a>
+      <div class="linha">
+        <button class="b" type="button" data-acao="fav">${j.fav ? ICONE.estrela : ICONE.estrelaV} ${j.fav ? 'Favorito' : 'Favoritar'}</button>
+        <button class="b" type="button" data-acao="capa">${ICONE.imagem} Capa</button>
+        <button class="b" type="button" data-acao="editar">${ICONE.lapis} Editar</button>
+      </div>
+      <button class="b perigo" type="button" data-acao="apagar">${ICONE.lixo} Apagar jogo</button>
+    </div>`);
+}
+
+function abrirEditar() {
+  const j = atual;
+  abrirFolha(`<h3 style="margin:0 0 4px">Editar jogo</h3>
+    <div class="campo"><label for="eNome">Nome</label><input id="eNome" value="${esc(j.nome)}" maxlength="120"></div>
+    <div class="campo"><label for="eCons">Consola</label><select id="eCons">${CONSOLAS.map(c => `<option value="${c.id}" ${c.id === j.consola ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></div>
+    ${j.capa ? `<button class="b" type="button" data-acao="semcapa" style="width:100%;margin-top:14px">Remover capa</button>` : ''}
+    <p class="dica">Ficheiro original: ${esc(j.ficheiro)}</p>
+    <div class="acoes"><button class="b prim" type="button" data-acao="guardarEd">Guardar</button></div>`);
+  atual = j;
+}
+
+// ---------- Importar ----------
+async function importar(ficheiros) {
+  const pendentes = [], ignorados = [];
+  for (const f of ficheiros) {
+    const c = detetarConsola(f.name);
+    if (c === undefined) ignorados.push(f.name);
+    else pendentes.push({ f, consola: c });
+  }
+  if (ignorados.length) aviso(`Ignorado${ignorados.length > 1 ? 's' : ''}: ${ignorados.join(', ')}`);
+  if (!pendentes.length) return;
+
+  const ambiguos = pendentes.filter(p => !p.consola);
+  if (ambiguos.length) {
+    await new Promise(resolve => {
+      abrirFolha(`<h3 style="margin:0 0 4px">De que consola ${ambiguos.length > 1 ? 'são estes jogos' : 'é este jogo'}?</h3>
+        <p class="dica" style="margin:0 0 8px">Ficheiros .zip, .iso ou .bin podem ser de várias consolas.</p>
+        <div class="lista-imp">${ambiguos.map((p, i) => `<div class="item"><b>${esc(p.f.name)}</b>
+          <select data-i="${i}" aria-label="Consola de ${esc(p.f.name)}" style="height:46px;width:100%;border-radius:10px;border:1px solid #ffffff1a;background:var(--bg2);padding:0 12px">
+            ${CONSOLAS.map(c => `<option value="${c.id}" ${c.id === (localStorage.getItem('arcada.ultimaCons') || 'psx') ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}
+          </select></div>`).join('')}</div>
+        <div class="acoes"><button class="b prim" type="button" id="okCons">Importar</button></div>`);
+      $('#okCons').onclick = () => {
+        document.querySelectorAll('#folha select[data-i]').forEach(s => { ambiguos[+s.dataset.i].consola = s.value; });
+        try { localStorage.setItem('arcada.ultimaCons', ambiguos[0].consola); } catch (e) {}
+        fecharFolha();
+        resolve();
+      };
+      cancelarImport = () => { ambiguos.forEach(p => { p.consola = false; }); resolve(); };
+    });
+    cancelarImport = null;
+  }
+
+  const aImportar = pendentes.filter(p => p.consola);
+  if (!aImportar.length) return;
+  try { if (navigator.storage?.persist) await navigator.storage.persist(); } catch (e) {}
+
+  abrirFolha(`<h3 style="margin:0">A importar…</h3><p class="dica" id="progTxt"></p><div class="barra"><i id="progBar"></i></div>`);
+  let ok = 0;
+  for (let i = 0; i < aImportar.length; i++) {
+    const { f, consola: cons } = aImportar[i];
+    $('#progTxt').textContent = `${i + 1} de ${aImportar.length}: ${f.name}`;
+    $('#progBar').style.width = (i / aImportar.length * 100) + '%';
+    const jogo = { id: novoId(), nome: nomeLimpo(f.name), consola: cons, ficheiro: f.name, tamanho: f.size, adicionado: Date.now(), ultimo: 0, vezes: 0, fav: false };
+    try {
+      await DB.adicionar(jogo, f);
+      ok++;
+    } catch (e) {
+      aviso(`Não foi possível guardar ${f.name}: ${e.message || e}`);
+    }
+  }
+  fecharFolha();
+  if (ok) {
+    if (aImportar.length === 1 || new Set(aImportar.map(p => p.consola)).size === 1) mudarFiltro(aImportar[0].consola);
+    aviso(`${ok} jogo${ok > 1 ? 's' : ''} importado${ok > 1 ? 's' : ''}`);
+  }
+  await recarregar();
+}
+let cancelarImport = null;
+
+function mudarFiltro(f) {
+  filtro = f;
+  try { localStorage.setItem('arcada.filtro', f); } catch (e) {}
+  desenhar();
+  window.scrollTo({ top: 0 });
+}
+
+// ---------- Eventos ----------
+$('#btnImp').onclick = () => $('#fich').click();
+$('#fich').onchange = e => { const f = [...e.target.files]; e.target.value = ''; importar(f); };
+$('#pesq').oninput = desenhar;
+$('#chips').onclick = e => { const b = e.target.closest('[data-f]'); if (b) mudarFiltro(b.dataset.f); };
+$('#veu').onclick = () => { if (cancelarImport) { const c = cancelarImport; cancelarImport = null; fecharFolha(); c(); } else if (!$('#progBar')) fecharFolha(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#veu').click(); });
+
+$('#main').onclick = e => {
+  const cart = e.target.closest('.cart');
+  if (cart) return abrirJogo(cart.dataset.id);
+  if (e.target.closest('[data-acao=importar]')) $('#fich').click();
+};
+
+$('#folha').onclick = async e => {
+  const b = e.target.closest('[data-acao]');
+  if (!b || !atual) return;
+  const j = atual;
+  const acao = b.dataset.acao;
+  if (acao === 'fav') {
+    j.fav = !j.fav; await DB.guardar(j); await recarregar(); abrirJogo(j.id);
+  } else if (acao === 'capa') {
+    $('#fichCapa').click();
+  } else if (acao === 'editar') {
+    abrirEditar();
+  } else if (acao === 'semcapa') {
+    delete j.capa; j.capaVersao = (j.capaVersao || 0) + 1; await DB.guardar(j); await recarregar(); abrirJogo(j.id);
+  } else if (acao === 'guardarEd') {
+    j.nome = $('#eNome').value.trim() || j.nome;
+    j.consola = $('#eCons').value;
+    await DB.guardar(j); await recarregar(); abrirJogo(j.id); aviso('Guardado');
+  } else if (acao === 'apagar') {
+    if (!b.classList.contains('confirmar')) {
+      b.classList.add('confirmar');
+      b.innerHTML = `${ICONE.lixo} Toca outra vez para apagar`;
+      return;
+    }
+    await DB.apagar(j.id); fecharFolha(); await recarregar(); aviso(`"${j.nome}" apagado`);
+  }
+};
+
+$('#fichCapa').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f || !atual) return;
+  const j = atual;
+  j.capa = await reduzirImagem(f);
+  j.capaVersao = (j.capaVersao || 0) + 1;
+  await DB.guardar(j); await recarregar(); abrirJogo(j.id);
+};
+
+// Reduz a capa para no máximo 600px (poupa espaço no telemóvel)
+function reduzirImagem(f) {
+  return new Promise(resolve => {
+    const img = new Image();
+    const url = URL.createObjectURL(f);
+    img.onload = () => {
+      const k = Math.min(1, 600 / Math.max(img.width, img.height));
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      cv.toBlob(b => resolve(b || f), 'image/jpeg', 0.85);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(f); };
+    img.src = url;
+  });
+}
+
+// Voltar do jogo (bfcache) atualiza "jogado há…"
+window.addEventListener('pageshow', e => { if (e.persisted) recarregar(); });
+
+recarregar().catch(e => {
+  $('#main').innerHTML = `<div class="vazio-box"><h2>Não foi possível abrir a biblioteca</h2><p>${esc(e.message || e)}</p><p>Se estás em navegação privada, abre a Arcada numa janela normal.</p></div>`;
+});
+}
+</script>
+</body>
+</html>
