@@ -280,7 +280,7 @@ function desenhar() {
   if (!jogos.length) {
     $('#main').innerHTML = faixa + `<div class="vazio-box">${CARTUCHO_GRANDE}
       <h2>${aSincronizar ? 'A ler o teu Dropbox…' : 'A tua prateleira está vazia'}</h2>
-      <p>Põe os jogos nas pastas de cada consola em <b>Dropbox › Apps › Arcada</b> (do PC, do Mac ou do telemóvel), ou importa-os aqui.</p>
+      <p>Põe os jogos na pasta <b>novos</b> em <b>Dropbox › Apps › Arcada</b> (do PC, do Mac ou do telemóvel): a Arcada descobre a consola e arruma-os. Ou importa-os aqui.</p>
       <button class="b prim" type="button" data-acao="importar" style="width:100%">Importar jogos</button>
       <div class="formatos">${CONSOLAS.map(c => `<div><b><span class="bola" style="width:10px;height:10px;border-radius:50%;background:${c.cor}"></span>${esc(c.nome)}</b><span>pasta <b>${c.id}</b> · .${c.ext.join(' .')}</span></div>`).join('')}</div>
     </div>`;
@@ -329,11 +329,36 @@ async function preencherCapas() {
   if (novas) { LS.gravar('arcada.lista', jogos); desenhar(); }
 }
 
+// Pasta "novos" (e ficheiros soltos na raiz): descobre a consola de cada jogo pelo conteúdo e muda-o para
+// a pasta certa. Os que não reconhecer ficam lá (e não se voltam a ler enquanto não mudarem).
+async function arrumarNovos() {
+  let itens;
+  try {
+    const [novos, raiz] = await Promise.all([Nuvem.listar(PASTA_NOVOS), Nuvem.listar('')]);
+    itens = [...novos, ...raiz.filter(it => it.name !== 'arcada.json')];
+  } catch (e) { return; }
+  itens = itens.filter(it => it.file && !it.name.startsWith('.') && !NAO_JOGO.includes(extensao(it.name)));
+  if (!itens.length) return;
+  const vistos = LS.ler('arcada.naoReconhecidos', {});
+  const movidos = [], falhados = [];
+  for (const it of itens) {
+    if (vistos[it.id] === it.eTag) { falhados.push(it.name); continue; }
+    const cons = detetarConsola(it.name) || await Detetor.deNuvem(it);
+    if (!cons) { vistos[it.id] = it.eTag; falhados.push(it.name); continue; }
+    try { await Nuvem.mover(it.id, cons, nomeParaConsola(it.name, cons)); movidos.push(`${nomeLimpo(it.name)} → ${consola(cons).curto}`); }
+    catch (e) { falhados.push(it.name); }
+  }
+  LS.gravar('arcada.naoReconhecidos', vistos);
+  if (movidos.length) aviso(`Arrumei ${movidos.length} jogo${movidos.length > 1 ? 's' : ''}: ${movidos.slice(0, 3).join(', ')}${movidos.length > 3 ? '…' : ''}`);
+  else if (falhados.length) aviso(`Não reconheci ${falhados.length} ficheiro${falhados.length > 1 ? 's' : ''} na pasta "novos". Importa-${falhados.length > 1 ? 'os' : 'o'} pela app e escolhe a consola.`);
+}
+
 // Lê as pastas do Dropbox e monta a biblioteca.
 async function sincronizar() {
   aSincronizar = true; atualizarEspaco(); if (!jogos.length) desenhar();
   try {
     await Nuvem.prepararPastas(PASTAS);
+    await arrumarNovos();
     const [meta, ...pastas] = await Promise.all([
       Meta.carregar(),
       ...CONSOLAS.map(c => Nuvem.listar(c.id)),
@@ -450,8 +475,10 @@ async function abrirDefinicoes() {
 async function importar(ficheiros) {
   const pendentes = [], ignorados = [];
   for (const f of ficheiros) {
-    const c = detetarConsola(f.name);
-    if (c === undefined) ignorados.push(f.name); else pendentes.push({ f, consola: c });
+    if (NAO_JOGO.includes(extensao(f.name))) { ignorados.push(f.name); continue; }
+    // Pela extensão; se não chegar, pelo conteúdo do ficheiro. Só se pergunta se nada resultar.
+    const c = detetarConsola(f.name) || await Detetor.deFicheiro(f) || null;
+    pendentes.push({ f, consola: c });
   }
   if (ignorados.length) aviso(`Ignorado${ignorados.length > 1 ? 's' : ''}: ${ignorados.join(', ')}`);
   if (!pendentes.length) return;
@@ -461,7 +488,7 @@ async function importar(ficheiros) {
     const ultima = LS.ler('arcada.ultimaCons', 'psx');
     await new Promise(resolve => {
       abrirFolha(`<h3 style="margin:0 0 4px">De que consola ${ambiguos.length > 1 ? 'são estes jogos' : 'é este jogo'}?</h3>
-        <p class="dica" style="margin:0 0 8px">Ficheiros .zip, .iso ou .bin podem ser de várias consolas.</p>
+        <p class="dica" style="margin:0 0 8px">Não consegui perceber sozinha de que consola ${ambiguos.length > 1 ? 'são' : 'é'}. Escolhe aqui.</p>
         <div class="lista-imp">${ambiguos.map((p, i) => `<div class="item"><b>${esc(p.f.name)}</b>
           <select data-i="${i}" aria-label="Consola de ${esc(p.f.name)}" style="height:46px;width:100%;border-radius:10px;border:1px solid #ffffff1a;background:var(--bg2);padding:0 12px">
             ${CONSOLAS.map(c => `<option value="${c.id}" ${c.id === ultima ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}
@@ -487,7 +514,7 @@ async function importar(ficheiros) {
     const { f, consola: cons } = aEnviar[i];
     $('#progTxt').textContent = `${i + 1} de ${aEnviar.length}: ${f.name}`;
     try {
-      await Nuvem.enviar(`${cons}/${f.name}`, f, (n) => { $('#progBar').style.width = ((feito + n) / totalB * 100) + '%'; });
+      await Nuvem.enviar(`${cons}/${nomeParaConsola(f.name, cons)}`, f, (n) => { $('#progBar').style.width = ((feito + n) / totalB * 100) + '%'; });
       ok++;
     } catch (e) {
       aviso(`Falhou ${f.name}: ${e.message || e}`);

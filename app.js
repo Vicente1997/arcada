@@ -13,7 +13,8 @@ const CONSOLAS = [
   { id: 'psx',    nome: 'PlayStation',      curto: 'PS1',  core: 'psx',    ext: ['chd', 'pbp', 'm3u'],         cor: '#3a6fd8' },
   { id: 'segaMD', nome: 'Mega Drive',       curto: 'MD',   core: 'segaMD', ext: ['md', 'gen', 'smd'],          cor: '#2b2b2b' },
 ];
-const PASTAS = [...CONSOLAS.map(c => c.id), 'saves', 'capas'];
+const PASTAS = [...CONSOLAS.map(c => c.id), 'novos', 'saves', 'capas'];
+const PASTA_NOVOS = 'novos';   // pasta "caixa de entrada": a Arcada descobre a consola e arruma os jogos
 
 // Extensões que podem ser de várias consolas: pergunta-se ao importar.
 const EXT_AMBIGUAS = ['zip', '7z', 'iso', 'bin', 'cue', 'img'];
@@ -266,3 +267,112 @@ const Capas = {
     return melhor && melhor.dif <= 12 ? melhor.url : null;
   },
 };
+
+// ---------- Deteção automática da consola pelo conteúdo do ficheiro ----------
+// Cada sistema tem uma "assinatura" nos primeiros bytes (cabeçalho iNES, logótipo da Nintendo, "SEGA",
+// "PLAYSTATION" no CD...). Funciona também com o 1.º jogo dentro de um .zip (descomprime só o início).
+const Detetor = {
+  CABECA: 512 * 1024,
+  ascii: (b, i, n) => String.fromCharCode(...b.subarray(i, i + n)),
+  igual: (b, i, seq) => seq.every((v, k) => b[i + k] === v),
+  LOGO_GB: [0xCE, 0xED, 0x66, 0x66, 0xCC, 0x0D, 0x00, 0x0B],
+  LOGO_GBA: [0x24, 0xFF, 0xAE, 0x51, 0x69, 0x9A, 0xA2, 0x21],
+
+  // Devolve o id da consola, ou null se não reconhecer.
+  async deBytes(b, nome = '', total = b.length, profundidade = 0) {
+    const e = extensao(nome);
+    const porExt = CONSOLAS.find(c => c.ext.includes(e));
+    if (porExt) return porExt.id;
+    // ZIP: olha para os ficheiros lá dentro
+    if (profundidade === 0 && this.igual(b, 0, [0x50, 0x4B, 0x03, 0x04])) return this.deZip(b);
+    if (this.ascii(b, 0, 4) === 'NES\x1a' || this.ascii(b, 0, 4) === 'FDS\x1a' || this.ascii(b, 1, 14) === '*NINTENDO-HVC*') return 'nes';
+    if (this.igual(b, 0, [0x80, 0x37, 0x12, 0x40]) || this.igual(b, 0, [0x37, 0x80, 0x40, 0x12]) || this.igual(b, 0, [0x40, 0x12, 0x37, 0x80])) return 'n64';
+    if (this.igual(b, 0xC0, this.LOGO_GBA)) return 'nds';
+    if (this.igual(b, 0x04, this.LOGO_GBA) && b[0xB2] === 0x96) return 'gba';
+    if (this.igual(b, 0x104, this.LOGO_GB)) return 'gb';
+    if (/^ ?SEGA/.test(this.ascii(b, 0x100, 5))) return 'segaMD';
+    if (this.ascii(b, 0, 8) === 'MComprHD' || this.ascii(b, 0, 4) === '\0PBP') return 'psx';
+    // CD/ISO: descritor de volume ISO9660 no setor 16 (imagem de 2048 ou 2352 bytes por setor)
+    for (const o of [0x8000, 0x9310, 0x9318]) {
+      if (this.ascii(b, o + 1, 5) !== 'CD001') continue;
+      const sistema = this.ascii(b, o + 8, 32).trim();
+      if (/PLAYSTATION/.test(sistema)) return total > 1.1e9 ? null : 'psx';   // > 1,1 GB é DVD (PS2): não suportado
+    }
+    if (this.snes(b, total)) return 'snes';
+    return null;
+  },
+
+  // SNES não tem assinatura fixa: valida o cabeçalho interno (soma de controlo e o seu complemento).
+  snes(b, total) {
+    const copiador = total % 1024 === 512 ? 512 : 0;
+    for (const base of [0x7FC0, 0xFFC0]) {
+      const o = base + copiador;
+      if (o + 0x20 > b.length) continue;
+      const comp = b[o + 0x1C] | (b[o + 0x1D] << 8), soma = b[o + 0x1E] | (b[o + 0x1F] << 8);
+      const modo = b[o + 0x15];
+      if ((comp ^ soma) === 0xFFFF && soma !== 0 && soma !== 0xFFFF && (modo & 0xE0) === 0x20) return true;
+    }
+    return false;
+  },
+
+  async deZip(b) {
+    let o = 0;
+    for (let n = 0; n < 20 && o + 30 <= b.length && this.igual(b, o, [0x50, 0x4B, 0x03, 0x04]); n++) {
+      const v = new DataView(b.buffer, b.byteOffset);
+      const metodo = v.getUint16(o + 8, true), csize = v.getUint32(o + 18, true), usize = v.getUint32(o + 22, true);
+      const nlen = v.getUint16(o + 26, true), xlen = v.getUint16(o + 28, true);
+      const nomeInt = new TextDecoder().decode(b.subarray(o + 30, o + 30 + nlen));
+      const ini = o + 30 + nlen + xlen;
+      const util = !nomeInt.endsWith('/') && !nomeInt.startsWith('__MACOSX') && !NAO_JOGO.includes(extensao(nomeInt)) && extensao(nomeInt) !== 'cue';
+      if (util) {
+        const porExt = detetarConsola(nomeInt.split('/').pop());
+        if (porExt) return porExt;
+        let dentro = null;
+        if (metodo === 0) dentro = b.subarray(ini, ini + Math.min(usize, 0x10400 + 0x400));
+        else if (metodo === 8) dentro = await this.inflar(b.subarray(ini, csize ? ini + csize : b.length), 0x10400 + 0x400);
+        if (dentro) return this.deBytes(dentro, nomeInt, usize || dentro.length, 1);
+        return null;
+      }
+      if (!csize) return null;   // tamanho desconhecido (descritor no fim): não dá para saltar
+      o = ini + csize;
+    }
+    return null;
+  },
+
+  // Descomprime só o início de dados "deflate" (pode receber dados cortados a meio).
+  async inflar(dados, quanto) {
+    if (typeof DecompressionStream === 'undefined') return null;
+    try {
+      const ds = new DecompressionStream('deflate-raw');
+      const w = ds.writable.getWriter(), r = ds.readable.getReader();
+      w.write(dados).catch(() => {});
+      const partes = []; let n = 0;
+      while (n < quanto) {
+        const lido = await Promise.race([r.read(), new Promise(ok => setTimeout(() => ok({ done: true, tempo: true }), 3000))]);
+        if (lido.done) break;
+        partes.push(lido.value); n += lido.value.length;
+      }
+      r.cancel().catch(() => {}); w.abort().catch(() => {});
+      const out = new Uint8Array(n); let p = 0;
+      for (const x of partes) { out.set(x, p); p += x.length; }
+      return out;
+    } catch (e) { return null; }
+  },
+
+  async deFicheiro(f) {
+    try { return await this.deBytes(new Uint8Array(await f.slice(0, this.CABECA).arrayBuffer()), f.name, f.size); }
+    catch (e) { return null; }
+  },
+  async deNuvem(it) {
+    try { return await this.deBytes(await Nuvem.inicio(it, this.CABECA), it.name, it.size); }
+    catch (e) { return null; }
+  },
+};
+
+// Nome com que o jogo fica guardado: se a extensão não for uma que o emulador daquela consola aceite
+// (ex.: "jogo.rom" que afinal é de NES), troca-a pela da consola. Os .zip/.7z ficam como estão.
+function nomeParaConsola(nome, cons) {
+  const c = consola(cons), e = extensao(nome);
+  const aceita = [...c.ext, 'zip', '7z', ...(cons === 'psx' ? ['bin', 'iso', 'img', 'cue'] : [])];
+  return aceita.includes(e) ? nome : semExt(nome) + '.' + c.ext[0];
+}

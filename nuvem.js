@@ -197,6 +197,23 @@ const Nuvem = (() => {
   }
   const descarregar = (caminho, progresso) => descarregarItem(caminho, progresso);
 
+  // Lê só os primeiros n bytes de um ficheiro (para reconhecer a consola) e corta a transferência.
+  async function inicio(it, n) {
+    const alvo = typeof it === 'string' ? p(it) : (it.id || p(it.caminho));
+    const r = await pedido(CONTEUDO + '/2/files/download', { method: 'POST', headers: { 'Dropbox-API-Arg': arg({ path: alvo }) } });
+    if (!r.ok) throw await erroDe(r);
+    const leitor = r.body.getReader();
+    const out = new Uint8Array(n); let k = 0;
+    while (k < n) {
+      const { done, value } = await leitor.read();
+      if (done) break;
+      const parte = value.subarray(0, n - k);
+      out.set(parte, k); k += parte.length;
+    }
+    leitor.cancel().catch(() => {});
+    return out.subarray(0, k);
+  }
+
   async function conteudo(rota, argumento, corpo) {
     const r = await pedido(CONTEUDO + '/2/' + rota, {
       method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'Dropbox-API-Arg': arg(argumento) }, body: corpo,
@@ -245,5 +262,5 @@ const Nuvem = (() => {
   const escreverJSON = (caminho, obj) => enviar(caminho, new Blob([JSON.stringify(obj, null, 1)], { type: 'application/json' }));
 
   return { configurado, ligado, entrar, linkCodigo, confirmarCodigo, sair, tratarRetorno, prepararPastas, listar, item, itemPorId, link,
-    descarregar, descarregarItem, enviar, apagar, mover, lerJSON, escreverJSON, REDIRECT, WEB };
+    descarregar, descarregarItem, inicio, enviar, apagar, mover, lerJSON, escreverJSON, REDIRECT, WEB };
 })();

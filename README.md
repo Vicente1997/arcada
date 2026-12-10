@@ -6,6 +6,7 @@ vivem no Dropbox (pasta Apps/Arcada); o telemóvel só guarda uma cache temporá
 ## Dropbox
     Apps/Arcada/
       nes/ snes/ n64/ gb/ gba/ nds/ psx/ segaMD/   <- jogos (a pasta define a consola)
+      novos/                                      <- caixa de entrada: a app reconhece a consola pelo conteúdo e arruma
       capas/<consola>/<nome do jogo>.jpg            <- capas (opcional)
       saves/<consola>/<nome do jogo>.srm|.state     <- saves (automático)
       arcada.json                                   <- favoritos, últimos jogados, nomes
