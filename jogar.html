@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
+[hidden]{display:none!important}
 html,body{margin:0;height:100%;background:#000;color:#f3f0fa;overflow:hidden;font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 #jogo{position:fixed;top:env(safe-area-inset-top);right:env(safe-area-inset-right);bottom:env(safe-area-inset-bottom);left:env(safe-area-inset-left)}
@@ -55,7 +56,12 @@ html,body{margin:0;height:100%;background:#000;color:#f3f0fa;overflow:hidden;fon
 </head>
 <body>
 <div id="jogo"></div>
-<div id="estado"><div><h1 id="eTit">A preparar…</h1><p id="eTxt"></p><div class="barra" id="eBarra" hidden><i></i></div></div></div>
+<div id="estado"><div><h1 id="eTit">A preparar…</h1><p id="eTxt"></p><div class="barra" id="eBarra" hidden><i></i></div>
+  <p id="ePasso" style="font-size:13px;opacity:.75;margin:10px 0 0"></p>
+  <div id="eBtns" hidden style="display:flex;gap:10px;justify-content:center;margin-top:18px">
+    <a href="./" style="background:#2c2740;color:#fff;text-decoration:none;font-weight:600;padding:12px 18px;border-radius:12px">Biblioteca</a>
+    <a id="eTentar" href="#" style="background:#ffc83d;color:#241c00;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:12px">Tentar outra vez</a>
+  </div></div></div>
 <a id="voltar" href="./"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Biblioteca</a>
 <button id="btnCheats" type="button" hidden>Cheats</button>
 <div id="nuvem" aria-live="polite"></div>
@@ -68,8 +74,10 @@ html,body{margin:0;height:100%;background:#000;color:#f3f0fa;overflow:hidden;fon
 {
 const $ = s => document.querySelector(s);
 const estado = $('#estado');
-function mostrar(tit, txt, prog) {
+function mostrar(tit, txt, prog, botoes) {
   if (!estado.isConnected) document.body.appendChild(estado);
+  $('#eBtns').hidden = !botoes;
+  if (botoes) $('#ePasso').textContent = '';
   $('#eTit').textContent = tit;
   $('#eTxt').textContent = txt || '';
   $('#eBarra').hidden = prog == null;
@@ -98,6 +106,21 @@ function enviarSave(caminho, dados, rotulo) {
 
 (async () => {
   const id = new URLSearchParams(location.search).get('id');
+  const chaveArr = 'arcada.arranque.' + id;
+  $('#eTentar').addEventListener('click', e => { e.preventDefault(); sessionStorage.removeItem(chaveArr); location.reload(); });
+  const tentativas = +(sessionStorage.getItem(chaveArr) || 0);
+  if (tentativas >= 2) {
+    const jl = LS.ler('arcada.lista', []).find(x => x.id === id);
+    return mostrar('O iPhone fechou o jogo',
+      `Aconteceu ${tentativas} vezes seguidas ao abrir ${jl ? '"' + jl.nome + '"' : 'este jogo'}${jl?.tamanho ? ' (' + tamanho(jl.tamanho) + ')' : ''}. ` +
+      'Normalmente é falta de memória: jogos grandes (PS1, DS), sobretudo dentro de .zip, podem não caber no iPhone. ' +
+      'Fecha outras apps e tenta outra vez; se continuar, põe o jogo no Dropbox sem .zip (PS1: .chd ou .pbp ocupam menos).', null, true);
+  }
+  sessionStorage.setItem(chaveArr, tentativas + 1);
+  // Erros inesperados ficam visíveis no ecrã em vez de deixar tudo preto.
+  let ultimoErro = '';
+  window.addEventListener('error', e => { ultimoErro = e.message || String(e.error || ''); });
+  window.addEventListener('unhandledrejection', e => { ultimoErro = (e.reason && (e.reason.message || String(e.reason))) || 'erro'; });
   if (!Nuvem.ligado()) return mostrar('Liga o Dropbox', 'Volta à biblioteca e liga a tua conta.');
 
   // Informação do jogo: da lista guardada ou, se faltar, do Dropbox.
@@ -163,7 +186,22 @@ function enviarSave(caminho, dados, rotulo) {
     fullscreen: false, screenRecord: false, gamepad: false, cheat: false, saveSavFiles: false, loadSavFiles: false,
     quickSave: false, quickLoad: false, screenshot: false, cacheManager: false, exitEmulation: false, netplay: false,
   };
-  window.EJS_ready = () => estado.remove();
+  // O nosso ecrã fica por cima até o jogo arrancar, com o passo em que o emulador está (e o erro, se houver).
+  const inicioCarga = Date.now();
+  const vigia = setInterval(() => {
+    const t = document.querySelector('#jogo .ejs_loading_text');
+    const botaoIniciar = document.querySelector('#jogo .ejs_start_button');
+    if (botaoIniciar && botaoIniciar.isConnected) { clearInterval(vigia); estado.remove(); return; }   // precisa de um toque: mostra-o
+    if (t?.classList.contains('ejs_error_text')) {
+      clearInterval(vigia);
+      return mostrar('Não foi possível abrir o jogo', t.innerText + (ultimoErro ? ' — ' + ultimoErro : ''), null, true);
+    }
+    const passo = (t?.innerText || '').trim();
+    const seg = Math.round((Date.now() - inicioCarga) / 1000);
+    $('#ePasso').textContent = (passo || 'A carregar o emulador…') + (ultimoErro ? ' · erro: ' + ultimoErro : '') +
+      (seg > 60 ? ` · ${seg}s — está a demorar; jogos grandes em .zip podem levar minutos ou não caber na memória` : '');
+  }, 400);
+  window.EJS_ready = () => {};
   // O iOS só deixa tocar som depois de um toque no ecrã: no primeiro toque, acorda o áudio do emulador.
   const acordarSom = () => {
     try {
@@ -190,6 +228,8 @@ function enviarSave(caminho, dados, rotulo) {
   };
 
   window.EJS_onGameStart = () => {
+    clearInterval(vigia); estado.remove();
+    setTimeout(() => sessionStorage.removeItem(chaveArr), 8000);   // arrancou e aguentou: não é ciclo
     const emu = window.EJS_emulator, gm = emu.gameManager;
     // 1) Põe o save da cloud no emulador e reinicia o jogo para o ler.
     if (srm) {
@@ -327,7 +367,7 @@ function enviarSave(caminho, dados, rotulo) {
   s.src = EJS_DATA + 'loader.js';
   s.onerror = () => mostrar('Sem ligação', 'O motor de emulação precisa de internet na primeira vez que abres cada consola.');
   document.body.appendChild(s);
-})().catch(e => mostrar('Algo correu mal', e.sessao ? 'A ligação ao Dropbox expirou. Volta à biblioteca para ligar outra vez.' : (e.message || String(e))));
+})().catch(e => mostrar('Algo correu mal', e.sessao ? 'A ligação ao Dropbox expirou. Volta à biblioteca para ligar outra vez.' : (e.message || String(e)), null, true));
 }
 </script>
 </body>
