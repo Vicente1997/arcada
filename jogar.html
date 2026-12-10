@@ -15,18 +15,51 @@ html,body{margin:0;height:100%;background:#000;color:#f3f0fa;overflow:hidden;fon
   display:flex;align-items:center;gap:4px;height:40px;padding:0 14px 0 10px;border-radius:999px;background:#ffffff1c;color:#fff;text-decoration:none;font-weight:600;font-size:15px;
   backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 #voltar svg{width:20px;height:20px}
-#nuvem{position:fixed;z-index:10000;top:calc(env(safe-area-inset-top) + 14px);left:calc(env(safe-area-inset-left) + 140px);font-size:13px;color:#ffffffb0;pointer-events:none;transition:opacity .4s}
+#btnCheats{position:fixed;z-index:10000;top:calc(env(safe-area-inset-top) + 8px);left:calc(env(safe-area-inset-left) + 142px);height:40px;padding:0 14px;border:0;border-radius:999px;
+  background:#ffffff1c;color:#fff;font-weight:600;font-size:15px;font-family:inherit;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#btnCheats .n{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:#ffc83d;color:#241c00;font-size:12px;margin-left:6px;padding:0 5px;box-sizing:border-box}
+#nuvem{position:fixed;z-index:10000;top:calc(env(safe-area-inset-top) + 56px);left:calc(env(safe-area-inset-left) + 14px);font-size:13px;color:#ffffffb0;pointer-events:none;transition:opacity .4s}
 #estado{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:#a59fbb;background:#16131f;z-index:9000}
 #estado h1{color:#fff;font-size:22px;margin:0 0 8px}
 #estado .barra{width:min(320px,80vw);height:8px;border-radius:4px;background:#2c2740;overflow:hidden;margin:16px auto 8px}
 #estado .barra i{display:block;height:100%;width:0;background:#ffc83d;transition:width .2s}
+/* Painel de cheats */
+#painel{position:fixed;inset:0;z-index:20000;background:#000000a8;display:flex;align-items:flex-end;justify-content:center}
+#painel[hidden]{display:none}
+#painel .folha{width:100%;max-width:560px;max-height:88vh;max-height:88dvh;overflow:auto;overscroll-behavior:contain;background:#211d2e;border-radius:22px 22px 0 0;box-sizing:border-box;
+  padding:18px calc(env(safe-area-inset-right) + 18px) calc(env(safe-area-inset-bottom) + 18px) calc(env(safe-area-inset-left) + 18px);-webkit-user-select:text;user-select:text}
+#painel h2{margin:0;font-size:20px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+#painel .sub{color:#a59fbb;font-size:13px;margin:4px 0 14px}
+#painel .vazio{color:#a59fbb;font-size:14px;background:#16131f;border-radius:12px;padding:14px;margin:0}
+.cheat{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;background:#16131f;border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.cheat b{display:block;font-size:15px;overflow-wrap:anywhere}
+.cheat code{display:block;font-size:12px;color:#a59fbb;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:2px}
+.interr{position:relative;display:block;width:50px;height:30px;margin:0!important}
+.interr input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer;z-index:1}
+.interr span{position:absolute;inset:0;border-radius:15px;background:#3a344f;transition:background .2s}
+.interr span::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+.interr input:checked+span{background:#3ecf6e}
+.interr input:checked+span::after{transform:translateX(20px)}
+.interr input:focus-visible+span{outline:3px solid #ffc83d;outline-offset:2px}
+.pb{height:44px;border-radius:12px;border:0;background:#2c2740;color:#f3f0fa;font-weight:600;font-size:15px;font-family:inherit;padding:0 14px;cursor:pointer}
+.pb.prim{background:#ffc83d;color:#241c00}
+.pb.apagar{background:none;color:#ff6b6b;padding:0 8px;height:36px}
+.pb.apagar.conf{background:#ff6b6b;color:#fff}
+#painel .rot{display:block;font-size:13px;color:#a59fbb;margin:14px 0 6px}
+#painel input[type=text],#painel textarea{width:100%;box-sizing:border-box;border-radius:10px;border:1px solid #ffffff1a;background:#16131f;color:#f3f0fa;padding:10px 12px;font-size:16px;font-family:inherit}
+#painel textarea{min-height:84px;font-family:ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+#painel .dica{font-size:12px;color:#a59fbb;margin:6px 0 0}
+#painel .acoes{display:flex;gap:10px;margin-top:14px}
+#painel .acoes .pb{flex:1}
 </style>
 </head>
 <body>
 <div id="jogo"></div>
 <div id="estado"><div><h1 id="eTit">A preparar…</h1><p id="eTxt"></p><div class="barra" id="eBarra" hidden><i></i></div></div></div>
 <a id="voltar" href="./"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Biblioteca</a>
+<button id="btnCheats" type="button" hidden>Cheats</button>
 <div id="nuvem" aria-live="polite"></div>
+<div id="painel" hidden role="dialog" aria-modal="true" aria-labelledby="pTit"></div>
 
 <script src="config.js"></script>
 <script src="nuvem.js"></script>
@@ -82,6 +115,14 @@ function enviarSave(caminho, dados, rotulo) {
   document.title = j.nome + ' — Arcada';
   const caminhoSrm = Saves.caminho(c.id, j.ficheiro, 'srm');
   const caminhoState = Saves.caminho(c.id, j.ficheiro, 'state');
+  const caminhoCheats = `cheats/${c.id}/${semExt(j.ficheiro)}.json`;
+  const chaveCheats = 'arcada.cheats.' + c.id + '/' + semExt(j.ficheiro);
+  const cheatsProntos = (async () => {
+    const local = LS.ler(chaveCheats, null);
+    if (local?.pendente) return local.lista;   // alterações feitas sem rede: as locais são as mais recentes
+    try { const daNuvem = await Nuvem.lerJSON(caminhoCheats); if (Array.isArray(daNuvem)) return daNuvem; } catch (e) {}
+    return local?.lista || [];
+  })();
 
   // Jogo: cache do telemóvel ou Dropbox. Save: pendente (mais recente) ou Dropbox.
   mostrar(j.nome, 'A preparar…');
@@ -176,9 +217,99 @@ function enviarSave(caminho, dados, rotulo) {
       enviarSave(caminhoSrm, new Uint8Array(dados), 'Save');
     });
     setInterval(() => { try { gm.saveSaveFiles(); } catch (e) {} }, 15000);
-    // 3) Registo de "jogado".
+    // 3) Cheats ativos deste jogo (depois do reinício que lê o save).
+    setTimeout(async () => {
+      cheats = await cheatsProntos;
+      if (LS.ler(chaveCheats, null)?.pendente) guardarCheats();
+      aplicarCheats(); atualizarBotao(); $('#btnCheats').hidden = false;
+    }, srm ? 600 : 0);
+    // 4) Registo de "jogado".
     Meta.alterar(j.caminho, m => ({ ...m, ultimo: Date.now(), vezes: (m.vezes || 0) + 1 })).catch(() => {});
   };
+
+  // ---------- Cheats ----------
+  // Guardados no Dropbox em cheats/<consola>/<jogo>.json: [{nome, codigo, ativo}]
+  let cheats = [];
+  const codigoRetro = t => t.split(/\r?\n/).map(l => l.trim()).filter(Boolean).join('+');   // várias linhas = um só cheat
+  function aplicarCheats() {
+    const gm = window.EJS_emulator?.gameManager;
+    if (!gm) return;
+    try {
+      gm.resetCheat();
+      cheats.forEach((ch, i) => { if (ch.ativo) gm.setCheat(i, 1, codigoRetro(ch.codigo)); });
+    } catch (e) { nuvem('Não consegui aplicar os cheats: ' + (e.message || e)); }
+  }
+  function atualizarBotao() {
+    const n = cheats.filter(ch => ch.ativo).length;
+    $('#btnCheats').innerHTML = 'Cheats' + (n ? `<span class="n">${n}</span>` : '');
+  }
+  function guardarCheats() {
+    const copia = cheats.map(ch => ({ ...ch }));
+    LS.gravar(chaveCheats, { lista: copia, pendente: true });
+    fila = fila.then(async () => {
+      try { await Nuvem.escreverJSON(caminhoCheats, copia); if (JSON.stringify(LS.ler(chaveCheats, null)?.lista) === JSON.stringify(copia)) LS.gravar(chaveCheats, { lista: copia, pendente: false }); }
+      catch (e) { nuvem('Sem rede: os cheats ficam no telemóvel e vão para o Dropbox depois'); }
+    });
+  }
+  const escH = t => String(t).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  let estavaPausado = false;
+  function abrirPainel() {
+    const emu = window.EJS_emulator;
+    estavaPausado = !!emu?.paused;
+    try { emu?.pause(); } catch (e) {}
+    desenharPainel();
+    $('#painel').hidden = false;
+  }
+  function fecharPainel() {
+    $('#painel').hidden = true;
+    try { if (!estavaPausado) EJS_emulator?.play(); } catch (e) {}
+  }
+  function desenharPainel() {
+    $('#painel').innerHTML = `<div class="folha">
+      <h2 id="pTit">Cheats <button class="pb" type="button" data-a="fechar">Voltar ao jogo</button></h2>
+      <p class="sub">${escH(j.nome)} · ${escH(c.nome)}</p>
+      ${cheats.length ? cheats.map((ch, i) => `<div class="cheat">
+          <label class="interr"><input type="checkbox" data-i="${i}" ${ch.ativo ? 'checked' : ''} aria-label="Ativar ${escH(ch.nome)}"><span></span></label>
+          <div><b>${escH(ch.nome)}</b><code>${escH(ch.codigo)}</code></div>
+          <button class="pb apagar" type="button" data-apagar="${i}" aria-label="Eliminar ${escH(ch.nome)}">Eliminar</button>
+        </div>`).join('') : '<p class="vazio">Ainda não tens cheats para este jogo. Adiciona o primeiro aqui em baixo.</p>'}
+      <label class="rot" for="cNome">Nome</label>
+      <input type="text" id="cNome" maxlength="80" placeholder="Ex.: Vidas infinitas" autocomplete="off">
+      <label class="rot" for="cCod">Código</label>
+      <textarea id="cCod" placeholder="Ex.: SXIOPO" autocomplete="off" autocapitalize="characters" spellcheck="false"></textarea>
+      <p class="dica">Game Genie, GameShark, Action Replay ou CodeBreaker. Se o cheat tiver várias linhas, põe uma por linha. Alguns cheats só deixam de fazer efeito depois de reiniciar o jogo.</p>
+      <div class="acoes"><button class="pb prim" type="button" data-a="adicionar">Adicionar e ativar</button></div>
+    </div>`;
+  }
+  $('#btnCheats').addEventListener('click', abrirPainel);
+  $('#painel').addEventListener('click', e => {
+    if (e.target === $('#painel')) return fecharPainel();
+    const a = e.target.closest('[data-a]')?.dataset.a;
+    if (a === 'fechar') return fecharPainel();
+    if (a === 'adicionar') {
+      const nome = $('#cNome').value.trim(), codigo = $('#cCod').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean).join('\n');
+      if (!codigo) { $('#cCod').focus(); return; }
+      cheats.push({ nome: nome || 'Cheat ' + (cheats.length + 1), codigo, ativo: true });
+      aplicarCheats(); guardarCheats(); atualizarBotao(); desenharPainel();
+      msgEmu('Cheat ativado');
+      return;
+    }
+    const del = e.target.closest('[data-apagar]');
+    if (del) {
+      if (!del.classList.contains('conf')) { del.classList.add('conf'); del.textContent = 'Confirmar'; return; }
+      const ch = cheats.splice(+del.dataset.apagar, 1)[0];
+      aplicarCheats(); guardarCheats(); atualizarBotao(); desenharPainel();
+      if (ch?.ativo) msgEmu('Cheat eliminado (se ainda fizer efeito, reinicia o jogo)');
+    }
+  });
+  $('#painel').addEventListener('change', e => {
+    const i = e.target.dataset?.i;
+    if (i == null) return;
+    cheats[+i].ativo = e.target.checked;
+    aplicarCheats(); guardarCheats(); atualizarBotao();
+    if (!e.target.checked) msgEmu('Cheat desligado (alguns só saem ao reiniciar)');
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#painel').hidden) fecharPainel(); });
 
   function gravarAgora() {
     try { if (window.EJS_emulator?.started) EJS_emulator.gameManager.saveSaveFiles(); } catch (e) {}

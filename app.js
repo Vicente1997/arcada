@@ -189,3 +189,68 @@ function impressao(bytes) {
   for (let i = 0; i < bytes.length; i++) { h ^= bytes[i]; h = Math.imul(h, 0x01000193); }
   return (h >>> 0).toString(16) + ':' + bytes.length;
 }
+
+// ---------- Capas automáticas (arquivo público libretro-thumbnails, o mesmo do RetroArch) ----------
+// Procura pelo nome do ficheiro. Os nomes do arquivo seguem o No-Intro/Redump,
+// ex. "Pokemon - Emerald Version (USA, Europe)"; também aceita nomes aproximados ("Pokemon Emerald").
+const Capas = {
+  REPOS: {
+    nes: ['Nintendo_-_Nintendo_Entertainment_System'], snes: ['Nintendo_-_Super_Nintendo_Entertainment_System'],
+    n64: ['Nintendo_-_Nintendo_64'], gb: ['Nintendo_-_Game_Boy', 'Nintendo_-_Game_Boy_Color'],
+    gba: ['Nintendo_-_Game_Boy_Advance'], nds: ['Nintendo_-_Nintendo_DS'], psx: ['Sony_-_PlayStation'],
+    segaMD: ['Sega_-_Mega_Drive_-_Genesis'],
+  },
+  memoria: {},
+  // Lista de nomes de capas de um sistema (guardada 30 dias no telemóvel).
+  indice(repo) {
+    if (this.memoria[repo]) return this.memoria[repo];
+    return this.memoria[repo] = (async () => {
+      const guardado = LS.ler('arcada.capas.' + repo, null);
+      if (guardado && Date.now() - guardado.t < 30 * 864e5) return guardado.nomes;
+      try {
+        const api = 'https://api.github.com/repos/libretro-thumbnails/' + repo + '/git/trees/';
+        const raiz = await (await fetch(api + 'master')).json();
+        const sha = raiz.tree?.find(t => t.path === 'Named_Boxarts')?.sha;
+        if (!sha) throw new Error('sem Named_Boxarts');
+        const arv = await (await fetch(api + sha)).json();
+        const nomes = arv.tree.filter(t => t.mode === '100644' && t.path.endsWith('.png')).map(t => t.path.slice(0, -4));
+        try { LS.gravar('arcada.capas.' + repo, { t: Date.now(), nomes }); } catch (e) {}
+        return nomes;
+      } catch (e) {
+        delete this.memoria[repo];
+        return guardado?.nomes || [];   // sem rede ou limite do GitHub: usa o que houver
+      }
+    })();
+  },
+  url: (repo, nome) => `https://raw.githubusercontent.com/libretro-thumbnails/${repo}/master/Named_Boxarts/${encodeURIComponent(nome + '.png')}`,
+  norm: s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/&/g, ' and ').replace(/\b(the|version|edition)\b/g, ' ').replace(/[^a-z0-9]/g, ''),
+  pontos(nome) {
+    let p = 0;
+    if (/Europe/.test(nome)) p += 2;
+    if (/USA|World/.test(nome)) p += 1;
+    if (/Portugal|\bPt\b/.test(nome)) p += 3;
+    if (/Alternate|Beta|Proto|Demo|Sample|Kiosk|Rev \d|Virtual Console/i.test(nome)) p -= 5;
+    return p;
+  },
+  async encontrar(cons, ficheiro) {
+    const base = semExt(ficheiro).replace(/[&*/:`<>?\\|"]/g, '_');
+    const alvo = this.norm(base);
+    if (alvo.length < 3) return null;
+    let melhor = null;
+    for (const repo of this.REPOS[cons] || []) {
+      const nomes = await this.indice(repo);
+      if (nomes.includes(base)) return this.url(repo, base);
+      for (const n of nomes) {
+        const nn = this.norm(n);
+        let dif;
+        if (nn === alvo) dif = 0;
+        else if (alvo.length >= 6 && (nn.startsWith(alvo) || alvo.startsWith(nn)) && Math.min(nn.length, alvo.length) >= 6) dif = Math.abs(nn.length - alvo.length);
+        else continue;
+        const pont = this.pontos(n) - dif * 2;
+        if (!melhor || dif < melhor.dif || (dif === melhor.dif && pont > melhor.pont)) melhor = { dif, pont, url: this.url(repo, n) };
+      }
+    }
+    return melhor && melhor.dif <= 12 ? melhor.url : null;
+  },
+};

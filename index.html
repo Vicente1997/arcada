@@ -201,7 +201,7 @@ function cartucho(j, legenda = true) {
   const c = consola(j.consola) || { cor: '#555', curto: '?' };
   return `<button class="cart" type="button" data-id="${esc(j.id)}" aria-label="${esc(j.nome)}">
     <div class="casca"><div class="etiq ${j.capa ? '' : 'padrao'}" style="--c:${c.cor}">
-      ${j.capa ? `<img src="${esc(j.capa)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="tit">${j.capa ? '' : esc(j.nome)}</span>
+      ${j.capa ? `<img src="${esc(j.capa)}" alt="" loading="lazy" data-n="${esc(j.nome)}" onerror="const e=this.parentNode;e.classList.add('padrao');e.querySelector('.tit').textContent=this.dataset.n;this.remove()">` : ''}<span class="tit">${j.capa ? '' : esc(j.nome)}</span>
       <span class="marca">${esc(c.curto)}</span>
       ${j.fav ? `<span class="fav">${ICONE.estrela}</span>` : ''}
       ${emCache.has(j.id) ? `<span class="local" title="Descarregado no telemóvel">${ICONE.telemovel}</span>` : ''}
@@ -315,6 +315,20 @@ async function atualizarEspaco() {
     : `<span class="det-esp">${jogos.length} jogo${jogos.length === 1 ? '' : 's'}<br>${tamanho(t)} no telemóvel</span>`;
 }
 
+// Procura capas automáticas para os jogos sem capa (arquivo libretro-thumbnails).
+async function preencherCapas() {
+  const faltam = jogos.filter(j => !j.capaId && !j.capa);
+  if (!faltam.length) return;
+  let novas = 0;
+  await Promise.all(faltam.map(async j => {
+    try {
+      const url = await Capas.encontrar(j.consola, j.ficheiro);
+      if (url && !j.capa) { j.capa = url; j.capaAuto = true; novas++; }
+    } catch (e) {}
+  }));
+  if (novas) { LS.gravar('arcada.lista', jogos); desenhar(); }
+}
+
 // Lê as pastas do Dropbox e monta a biblioteca.
 async function sincronizar() {
   aSincronizar = true; atualizarEspaco(); if (!jogos.length) desenhar();
@@ -343,8 +357,12 @@ async function sincronizar() {
     });
     // Capas: o Dropbox dá links temporários (4 h), pedidos só para as capas com jogo.
     await Promise.all(novos.filter(j => j.capaId).map(async j => { try { j.capa = await Nuvem.link(j.capaId); } catch (e) {} }));
+    // Capas automáticas já encontradas antes: mantém-nas (as novas procuram-se a seguir, sem atrasar a lista).
+    const antes = new Map(jogos.map(x => [x.id, x]));
+    novos.forEach(j => { const a = antes.get(j.id); if (!j.capaId && a?.capaAuto) { j.capa = a.capa; j.capaAuto = true; } });
     jogos = novos;
     LS.gravar('arcada.lista', jogos);
+    preencherCapas();
     erroSessao = false;
     const enviados = await Saves.enviarPendentes();
     if (enviados) aviso(`${enviados} save${enviados > 1 ? 's' : ''} enviado${enviados > 1 ? 's' : ''} para o Dropbox`);
@@ -564,7 +582,7 @@ $('#folha').addEventListener('click', async e => {
   } else if (acao === 'tirarLocal') {
     await Cache.remover(j.id); emCache = await Cache.ids(); desenhar(); atualizarEspaco(); abrirJogo(j.id);
   } else if (acao === 'semcapa') {
-    await comEspera(async () => { await Nuvem.apagar(j.capaId); j.capa = j.capaId = null; desenhar(); abrirJogo(j.id); });
+    await comEspera(async () => { await Nuvem.apagar(j.capaId); j.capa = j.capaId = null; desenhar(); abrirJogo(j.id); preencherCapas(); });
   } else if (acao === 'guardarEd') {
     const nome = $('#eNome').value.trim() || j.nome;
     const cons = $('#eCons').value;
@@ -605,7 +623,7 @@ $('#fichCapa').onchange = async e => {
     aviso('A enviar a capa…');
     const img = await reduzirImagem(f);
     const it = await Nuvem.enviar(`capas/${j.consola}/${semExt(j.ficheiro)}.jpg`, img);
-    j.capaId = it.id;
+    j.capaId = it.id; j.capaAuto = false;
     j.capa = URL.createObjectURL(img);
     desenhar(); if (atual === j) abrirJogo(j.id);
   });
