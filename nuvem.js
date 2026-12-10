@@ -36,6 +36,28 @@ const Nuvem = (() => {
     location.assign(AUTH + '?' + p);
   }
 
+  // Login por código (para a app instalada no iPhone): o Dropbox mostra um código que se cola na Arcada.
+  // Prepara o link com antecedência para o abrir de forma síncrona no toque (senão o iOS bloqueia).
+  async function linkCodigo() {
+    if (!DROPBOX_APP_KEY) throw new Error('Falta a DROPBOX_APP_KEY em config.js');
+    let pk = JSON.parse(lerLS('arcada.pkceCodigo') || 'null');
+    if (!pk) { pk = { verifier: aleatorio(48) }; gravarLS('arcada.pkceCodigo', JSON.stringify(pk)); }
+    const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pk.verifier)));
+    return AUTH + '?' + new URLSearchParams({
+      client_id: DROPBOX_APP_KEY, response_type: 'code', token_access_type: 'offline', code_challenge: challenge, code_challenge_method: 'S256',
+    });
+  }
+  async function confirmarCodigo(codigo) {
+    const pk = JSON.parse(lerLS('arcada.pkceCodigo') || 'null');
+    if (!pk) throw new Error('Toca primeiro em "Obter código".');
+    try {
+      await pedirToken({ grant_type: 'authorization_code', code: codigo.trim(), code_verifier: pk.verifier });
+    } catch (e) {
+      throw new Error(e.codigo === 'invalid_grant' ? 'Código inválido ou já usado. Pede um código novo.' : e.message);
+    }
+    gravarLS('arcada.pkceCodigo', null);
+  }
+
   function sair() {
     const t = tokens();
     if (t && !TESTE) fetch(API + '/2/auth/token/revoke', { method: 'POST', headers: { Authorization: 'Bearer ' + t.access } }).catch(() => {});
@@ -222,6 +244,6 @@ const Nuvem = (() => {
   }
   const escreverJSON = (caminho, obj) => enviar(caminho, new Blob([JSON.stringify(obj, null, 1)], { type: 'application/json' }));
 
-  return { configurado, ligado, entrar, sair, tratarRetorno, prepararPastas, listar, item, itemPorId, link,
+  return { configurado, ligado, entrar, linkCodigo, confirmarCodigo, sair, tratarRetorno, prepararPastas, listar, item, itemPorId, link,
     descarregar, descarregarItem, enviar, apagar, mover, lerJSON, escreverJSON, REDIRECT, WEB };
 })();

@@ -241,6 +241,9 @@ const CARTUCHO_GRANDE = `<svg viewBox="0 0 240 170" aria-hidden="true">
   <rect x="102" y="118" width="36" height="7" rx="3.5" fill="#2e2a3d"/>
   <ellipse cx="120" cy="160" rx="80" ry="6" fill="#00000050"/></svg>`;
 
+// App aberta a partir do ecrã principal do iPhone: o login normal não volta à app, por isso usa-se o código.
+const INSTALADA = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+
 function ecraConfigurar() {
   $('#main').innerHTML = `<div class="vazio-box">${CARTUCHO_GRANDE}
     <h2>Falta ligar a Arcada ao Dropbox</h2>
@@ -252,7 +255,16 @@ function ecraEntrar(msg) {
     <h2>Os teus jogos vivem no Dropbox</h2>
     <p>Liga a tua conta Dropbox. A Arcada só tem acesso à pasta <b>Apps/Arcada</b>, onde ficam os jogos e os saves.</p>
     ${msg ? `<p style="color:var(--perigo)">${esc(msg)}</p>` : ''}
-    <button class="b prim" type="button" data-acao="entrar" style="width:100%">Ligar o Dropbox</button></div>`;
+    ${INSTALADA ? '' : `<button class="b prim" type="button" data-acao="entrar" style="width:100%">Ligar o Dropbox</button>
+    <p class="dica"><button type="button" data-acao="porCodigo" style="background:none;border:0;color:var(--acento);text-decoration:underline;font-size:13px;padding:0">Não dá? Liga com um código</button></p>`}
+    <div id="porCodigo" ${INSTALADA ? '' : 'hidden'} style="text-align:left;margin-top:8px">
+      <p style="margin:0 0 10px"><b>1.</b> Toca em <b>Obter código</b>, entra no Dropbox e carrega em <b>Permitir</b>.<br><b>2.</b> Copia o código que aparece, volta aqui e cola-o.</p>
+      <a class="b prim" id="linkCodigo" target="_blank" rel="noopener" style="width:100%;pointer-events:none;opacity:.6">Obter código</a>
+      <div class="campo"><label for="codigo">Código do Dropbox</label><input id="codigo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cola aqui o código"></div>
+      <button class="b prim" type="button" data-acao="confirmarCodigo" style="width:100%;margin-top:12px">Ligar</button>
+    </div></div>`;
+  Nuvem.linkCodigo().then(url => { const a = $('#linkCodigo'); if (a) { a.href = url; a.style.pointerEvents = ''; a.style.opacity = ''; } })
+    .catch(err => aviso(err.message || String(err)));
 }
 
 function desenhar() {
@@ -488,7 +500,16 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#veu').cl
 
 document.body.addEventListener('click', async e => {
   if (e.target.closest('[data-acao=entrar]')) {
+    if (INSTALADA) { $('#barraLib').hidden = $('#btnImp').hidden = $('#btnDef').hidden = true; ecraEntrar(); return; }
     try { await Nuvem.entrar(); } catch (err) { aviso(err.message || String(err)); }
+  } else if (e.target.closest('[data-acao=porCodigo]')) {
+    $('#porCodigo').hidden = false; e.target.closest('p').hidden = true;
+  } else if (e.target.closest('[data-acao=confirmarCodigo]')) {
+    const codigo = $('#codigo').value;
+    if (!codigo.trim()) { aviso('Cola primeiro o código do Dropbox'); return; }
+    const b = e.target.closest('button'); b.disabled = true; b.textContent = 'A ligar…';
+    try { await Nuvem.confirmarCodigo(codigo); erroSessao = false; arrancar(); }
+    catch (err) { b.disabled = false; b.textContent = 'Ligar'; aviso(err.message || String(err)); }
   } else if (e.target.closest('#main [data-acao=importar]')) {
     $('#fich').click();
   }
