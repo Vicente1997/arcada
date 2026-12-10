@@ -198,6 +198,9 @@ function enviarSave(caminho, dados, rotulo) {
   window.EJS_backgroundColor = '#000000';
   window.EJS_startButtonName = 'Jogar';
   window.EJS_startOnLoaded = true;   // arranca logo, sem segundo toque
+  // DS: o ecrã de baixo responde ao dedo onde ele toca (por defeito o emulador usa um "rato" relativo,
+  // que no telemóvel não funciona).
+  if (c.id === 'nds') window.EJS_defaultOptions = { melonds_touch_mode: 'Touch', desmume_pointer_type: 'touch' };
   // Menu do emulador só com o essencial (no telemóvel tapava os controlos). Os saves já vão sozinhos para o Dropbox.
   window.EJS_Buttons = {
     playPause: true, restart: true, mute: true, settings: true, saveState: true, loadState: true, diskButton: true,
