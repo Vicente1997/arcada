@@ -91,7 +91,7 @@ h2 .n{font-weight:500;color:var(--mute);font-size:15px}
 /* Folha (bottom sheet) */
 .veu{position:fixed;inset:0;background:#000000a0;z-index:50;opacity:0;pointer-events:none;transition:opacity .2s}
 .veu.aberto{opacity:1;pointer-events:auto}
-.folha{position:fixed;left:0;right:0;bottom:0;z-index:51;background:var(--bg2);border-radius:22px 22px 0 0;max-height:88vh;overflow:auto;
+.folha{position:fixed;left:0;right:0;bottom:0;z-index:51;background:var(--bg2);border-radius:22px 22px 0 0;max-height:88vh;max-height:88dvh;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
   padding:10px calc(var(--sr) + 20px) calc(var(--sb) + 20px) calc(var(--sl) + 20px);transform:translateY(105%);transition:transform .25s cubic-bezier(.2,.8,.2,1);max-width:640px;margin:0 auto}
 .folha.aberto{transform:none}
 .pega{width:40px;height:5px;border-radius:3px;background:#ffffff30;margin:0 auto 14px}
@@ -100,6 +100,8 @@ h2 .n{font-weight:500;color:var(--mute);font-size:15px}
 .det .meta{color:var(--mute);font-size:14px}
 .acoes{display:grid;gap:10px;margin-top:20px}
 .acoes .linha{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+/* Ecrãs baixos (iPhone SE, Safari com barras): ficha mais compacta para o botão Jogar caber sempre */
+@media(max-height:720px){.det{grid-template-columns:84px minmax(0,1fr);gap:12px}.det h3{font-size:19px}.acoes{margin-top:14px;gap:8px}.pega{margin-bottom:10px}.b{height:44px}.b.prim{height:50px}}
 .b{height:48px;border-radius:12px;border:0;background:var(--bg3);font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;text-decoration:none;color:var(--ink)}
 .b svg{width:20px;height:20px;flex:none}
 .b.prim{background:var(--acento);color:#241c00;font-size:17px;height:54px}

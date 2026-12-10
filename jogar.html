@@ -115,7 +115,22 @@ function enviarSave(caminho, dados, rotulo) {
   window.EJS_color = c.cor;
   window.EJS_backgroundColor = '#000000';
   window.EJS_startButtonName = 'Jogar';
+  window.EJS_startOnLoaded = true;   // arranca logo, sem segundo toque
+  // Menu do emulador só com o essencial (no telemóvel tapava os controlos). Os saves já vão sozinhos para o Dropbox.
+  window.EJS_Buttons = {
+    playPause: true, restart: true, mute: true, settings: true, saveState: true, loadState: true, diskButton: true,
+    fullscreen: false, screenRecord: false, gamepad: false, cheat: false, saveSavFiles: false, loadSavFiles: false,
+    quickSave: false, quickLoad: false, screenshot: false, cacheManager: false, exitEmulation: false, netplay: false,
+  };
   window.EJS_ready = () => estado.remove();
+  // O iOS só deixa tocar som depois de um toque no ecrã: no primeiro toque, acorda o áudio do emulador.
+  const acordarSom = () => {
+    try {
+      const AL = window.EJS_emulator?.Module?.AL;
+      for (const ctx of Object.values(AL?.contexts || {}).concat(AL?.currentCtx || [])) ctx?.audioCtx?.state === 'suspended' && ctx.audioCtx.resume();
+    } catch (e) {}
+  };
+  ['touchend', 'pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, acordarSom, { capture: true, passive: true }));
 
   // Save state (menu do emulador) -> Dropbox
   window.EJS_onSaveState = ({ state }) => {
