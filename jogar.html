@@ -161,7 +161,7 @@ function enviarSave(caminho, dados, rotulo) {
     })(),
     (async () => {
       const p = await DB.obter('pendentes', caminhoSrm).catch(() => null);
-      if (p) return new Uint8Array(await p.blob.arrayBuffer());
+      if (p) { try { return new Uint8Array(await (await Saves.blobDe(p)).arrayBuffer()); } catch (e) {} }
       try { const b = await Nuvem.descarregar(caminhoSrm); return b ? new Uint8Array(await b.arrayBuffer()) : null; }
       catch (e) { return null; }
     })(),
@@ -220,7 +220,9 @@ function enviarSave(caminho, dados, rotulo) {
     msgEmu('A carregar do Dropbox…');
     try {
       const p = await DB.obter('pendentes', caminhoState).catch(() => null);
-      const b = p ? p.blob : await Nuvem.descarregar(caminhoState);
+      let b = null;
+      if (p) { try { b = await Saves.blobDe(p); } catch (e) {} }
+      if (!b) b = await Nuvem.descarregar(caminhoState);
       if (!b) return msgEmu('Ainda não há save state deste jogo');
       EJS_emulator.gameManager.loadState(new Uint8Array(await b.arrayBuffer()));
       msgEmu('Save state carregado');

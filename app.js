@@ -62,8 +62,10 @@ const LS = {
 };
 
 // ---------- IndexedDB local ----------
-// "cache": jogos descarregados temporariamente {id, blob, eTag, tamanho, usado}
-// "pendentes": saves que falharam o envio (sem rede) {caminho, blob}
+// "cache": jogos descarregados temporariamente {id, dados, eTag, tamanho, usado}
+// "pendentes": saves que falharam o envio (sem rede) {caminho, dados}
+// Guarda-se ArrayBuffer e não Blob: no iOS, Blobs guardados no IndexedDB às vezes perdem o ficheiro
+// ("The object can not be found here").
 const DB = (() => {
   let ligacao;
   function abrir() {
@@ -106,15 +108,21 @@ const DB = (() => {
 const Cache = {
   limite() { return LS.ler('arcada.limite', 2 * 1024 ** 3); },   // bytes; 0 = só o jogo atual
   async ids() { try { return new Set(await DB.chaves('cache')); } catch (e) { return new Set(); } },
+  // Devolve o jogo guardado (Blob em memória), ou null se não houver ou estiver estragado.
   async obter(id, eTag) {
-    const c = await DB.obter('cache', id);
+    let c;
+    try { c = await DB.obter('cache', id); } catch (e) { return null; }
     if (!c || (eTag && c.eTag && c.eTag !== eTag)) return null;
-    c.usado = Date.now();
-    DB.por('cache', c).catch(() => {});
-    return c.blob;
+    let dados;
+    try { dados = c.dados || await c.blob.arrayBuffer(); }   // c.blob: formato antigo
+    catch (e) { await DB.apagar('cache', id).catch(() => {}); return null; }   // cópia perdida pelo iOS: descarrega outra vez
+    if (!dados || dados.byteLength !== c.tamanho) { await DB.apagar('cache', id).catch(() => {}); return null; }
+    DB.por('cache', { id, eTag: c.eTag, dados, tamanho: c.tamanho, usado: Date.now() }).catch(() => {});
+    return new Blob([dados]);
   },
   async guardar(id, eTag, blob) {
-    await DB.por('cache', { id, eTag, blob, tamanho: blob.size, usado: Date.now() });
+    const dados = await blob.arrayBuffer();
+    await DB.por('cache', { id, eTag, dados, tamanho: dados.byteLength, usado: Date.now() });
     await this.arrumar(id);
   },
   // Remove os jogos usados há mais tempo até caber no limite (nunca o jogo atual).
@@ -167,14 +175,18 @@ const Saves = {
       await DB.apagar('pendentes', caminho).catch(() => {});
       return true;
     } catch (e) {
-      await DB.por('pendentes', { caminho, blob, quando: Date.now() }).catch(() => {});
+      try { await DB.por('pendentes', { caminho, dados: await blob.arrayBuffer(), quando: Date.now() }); } catch (e2) {}
       return false;
     }
   },
+  // Save pendente -> Blob (aceita o formato antigo, com Blob guardado).
+  async blobDe(p) { return new Blob([p.dados || await p.blob.arrayBuffer()]); },
   async enviarPendentes() {
     let n = 0;
     for (const p of await DB.todos('pendentes').catch(() => [])) {
-      try { await Nuvem.enviar(p.caminho, p.blob); await DB.apagar('pendentes', p.caminho); n++; } catch (e) { break; }
+      let blob;
+      try { blob = await this.blobDe(p); } catch (e) { await DB.apagar('pendentes', p.caminho).catch(() => {}); continue; }   // perdido pelo iOS
+      try { await Nuvem.enviar(p.caminho, blob); await DB.apagar('pendentes', p.caminho); n++; } catch (e) { break; }
     }
     if (LS.ler('arcada.metaPendente', false)) {
       try { await Nuvem.escreverJSON('arcada.json', Meta.local()); LS.gravar('arcada.metaPendente', false); } catch (e) {}
