@@ -12,11 +12,11 @@
 html,body{margin:0;height:100%;width:100%;max-width:100vw;background:#000;color:#f3f0fa;overflow:hidden;font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 #jogo{overflow:hidden;position:fixed;width:auto;height:auto;top:env(safe-area-inset-top);right:env(safe-area-inset-right);bottom:env(safe-area-inset-bottom);left:env(safe-area-inset-left)}
-#voltar{position:fixed;z-index:10000;top:calc(env(safe-area-inset-top) + 8px);left:calc(env(safe-area-inset-left) + 8px);
-  display:flex;align-items:center;gap:4px;height:40px;padding:0 14px 0 10px;border-radius:999px;background:#ffffff1c;color:#fff;text-decoration:none;font-weight:600;font-size:15px;
+#topo{position:fixed;z-index:10000;top:calc(env(safe-area-inset-top) + 8px);left:calc(env(safe-area-inset-left) + 8px);display:flex;align-items:center;gap:8px}
+#voltar{display:flex;align-items:center;gap:4px;height:40px;padding:0 14px 0 10px;border-radius:999px;background:#ffffff1c;color:#fff;text-decoration:none;font-weight:600;font-size:15px;
   backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 #voltar svg{width:20px;height:20px}
-#btnCheats{position:fixed;z-index:10000;top:calc(env(safe-area-inset-top) + 8px);left:calc(env(safe-area-inset-left) + 142px);height:40px;padding:0 14px;border:0;border-radius:999px;
+#btnCheats,#btnEcra{height:40px;padding:0 14px;border:0;border-radius:999px;
   background:#ffffff1c;color:#fff;font-weight:600;font-size:15px;font-family:inherit;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 #btnCheats .n{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:#ffc83d;color:#241c00;font-size:12px;margin-left:6px;padding:0 5px;box-sizing:border-box}
 #nuvem{position:fixed;z-index:10000;top:calc(env(safe-area-inset-top) + 56px);left:calc(env(safe-area-inset-left) + 14px);font-size:13px;color:#ffffffb0;pointer-events:none;transition:opacity .4s}
@@ -34,9 +34,10 @@ html,body{margin:0;height:100%;width:100%;max-width:100vw;background:#000;color:
 #jogo .ejs_virtualGamepad_top .ejs_virtualGamepad_button{transform:scale(var(--k,1))}
 #jogo .ejs_virtualGamepad_button{-webkit-user-select:none;touch-action:none}
 @media (orientation:landscape) and (max-height:520px){
-  #voltar,#btnCheats{height:32px;font-size:13px;opacity:.75}
-  #btnCheats{left:calc(env(safe-area-inset-left) + 128px)}
+  #voltar,#btnCheats,#btnEcra{height:32px;font-size:13px;opacity:.75}
 }
+/* Escolher o tamanho do ecrã só faz sentido deitado (ao alto o jogo já ocupa a largura toda). */
+@media (orientation:portrait){#btnEcra{display:none}}
 #toque{position:fixed;z-index:9500;left:50%;top:38%;transform:translate(-50%,-50%);pointer-events:none;background:#000000c0;color:#fff;
   padding:16px 22px;border-radius:16px;font-weight:700;font-size:18px;text-align:center;width:max-content;max-width:86vw;box-shadow:0 10px 30px #0008;animation:pulsar 1.6s ease-in-out infinite}
 #toque small{display:block;font-weight:500;font-size:13px;opacity:.75;margin-top:4px}
@@ -79,8 +80,11 @@ html,body{margin:0;height:100%;width:100%;max-width:100vw;background:#000;color:
     <a href="./" style="background:#2c2740;color:#fff;text-decoration:none;font-weight:600;padding:12px 18px;border-radius:12px">Biblioteca</a>
     <a id="eTentar" href="#" style="background:#ffc83d;color:#241c00;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:12px">Tentar outra vez</a>
   </div></div></div>
+<div id="topo">
 <a id="voltar" href="./"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Biblioteca</a>
 <button id="btnCheats" type="button" hidden>Cheats</button>
+<button id="btnEcra" type="button" hidden>Ecrã</button>
+</div>
 <div id="nuvem" aria-live="polite"></div>
 <div id="toque" hidden>▶ Toca no ecrã para começar<small>o iPhone só liga o som depois de um toque</small></div>
 <div id="painel" hidden role="dialog" aria-modal="true" aria-labelledby="pTit"></div>
@@ -225,6 +229,34 @@ function enviarSave(caminho, dados, rotulo) {
       (seg > 60 ? ` · ${seg}s — está a demorar; jogos grandes em .zip podem levar minutos ou não caber na memória` : '');
   }, 400);
   window.EJS_ready = () => {};
+  // Tamanho do ecrã com o telemóvel deitado: o jogo já ocupa a altura toda, por isso só cresce para os lados.
+  // Normal = proporções certas; Meio = 25% mais largo; Esticado = largura toda. Fica guardado por consola.
+  const MODOS_ECRA = [['normal', 'Normal'], ['meio', 'Meio'], ['esticado', 'Esticado']];
+  const chaveEcra = 'arcada.ecra.' + c.id;
+  let modoEcra = LS.ler(chaveEcra, 'normal');
+  if (!MODOS_ECRA.some(m => m[0] === modoEcra)) modoEcra = 'normal';
+  function aplicarEcra() {
+    $('#btnEcra').textContent = 'Ecrã: ' + MODOS_ECRA.find(m => m[0] === modoEcra)[1];
+    const cv = document.querySelector('#jogo .ejs_canvas');
+    if (!cv) return;
+    const W = cv.clientWidth, H = cv.clientHeight;
+    let a = 0;
+    try { a = window.EJS_emulator?.gameManager?.getVideoDimensions('aspect') || 0; } catch (e) {}
+    let f = 1;
+    if (a > 0 && W > H && modoEcra !== 'normal') {
+      const natural = Math.min(W, H * a);   // largura da imagem com as proporções certas
+      f = (modoEcra === 'esticado' ? W : Math.min(W, natural * 1.25)) / natural;
+    }
+    const t = f > 1.001 ? `scaleX(${f.toFixed(4)})` : '';
+    if (cv.style.transform !== t) cv.style.transform = t;
+  }
+  $('#btnEcra').addEventListener('click', () => {
+    const i = MODOS_ECRA.findIndex(m => m[0] === modoEcra);
+    modoEcra = MODOS_ECRA[(i + 1) % MODOS_ECRA.length][0];
+    LS.gravar(chaveEcra, modoEcra);
+    aplicarEcra();
+  });
+
   // Tamanho dos controlos: ao alto crescem com a largura; deitado, com a altura (para não taparem o jogo).
   // Tamanho dos controlos, para qualquer consola: parte de um tamanho que cresce com o ecrã e depois MEDE
   // onde cada botão ficou; se algum sair da área do jogo (já sem a ilha e a barra do iPhone), encolhe até caber.
@@ -267,14 +299,14 @@ function enviarSave(caminho, dados, rotulo) {
     for (let i = 0; i < 12 && k > 0.55 && foraDaArea(area); i++) { k *= 0.93; aplicarK(k, alto); }
   }
   let tAjuste;
-  const ajustarDepois = () => { clearTimeout(tAjuste); tAjuste = setTimeout(ajustarControlos, 120); };
+  const ajustarDepois = () => { clearTimeout(tAjuste); tAjuste = setTimeout(() => { ajustarControlos(); aplicarEcra(); }, 120); };
   ajustarControlos();
   addEventListener('resize', ajustarDepois);
   window.visualViewport?.addEventListener('resize', ajustarDepois);
   // Os botões só existem quando o jogo arranca (e mudam com a consola): reajusta quando aparecem.
   new MutationObserver(muts => { if (muts.some(m => [...m.addedNodes].some(n => n.classList?.contains('ejs_virtualGamepad_parent') || n.closest?.('.ejs_virtualGamepad_parent')))) ajustarDepois(); })
     .observe($('#jogo'), { childList: true, subtree: true });
-  addEventListener('orientationchange', () => setTimeout(ajustarControlos, 350));
+  addEventListener('orientationchange', () => setTimeout(() => { ajustarControlos(); aplicarEcra(); }, 350));
   // O iOS só deixa tocar som depois de um toque no ecrã: no primeiro toque, acorda o áudio do emulador.
   let avisoSom = false;
   const acordarSom = () => {
@@ -351,7 +383,12 @@ function enviarSave(caminho, dados, rotulo) {
       if (LS.ler(chaveCheats, null)?.pendente) guardarCheats();
       aplicarCheats(); atualizarBotao(); $('#btnCheats').hidden = false;
     }, srm ? 600 : 0);
-    // 4) Registo de "jogado".
+    // 4) Tamanho do ecrã (DS fica sempre normal: esticar desalinhava o toque no ecrã de baixo).
+    //    Revê a cada segundo porque alguns jogos mudam de resolução a meio (ex.: PS1).
+    if (c.id === 'nds') modoEcra = 'normal';
+    else $('#btnEcra').hidden = false;
+    aplicarEcra(); setInterval(aplicarEcra, 1000);
+    // 5) Registo de "jogado".
     Meta.alterar(j.caminho, m => ({ ...m, ultimo: Date.now(), vezes: (m.vezes || 0) + 1 })).catch(() => {});
   };
 
