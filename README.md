@@ -38,3 +38,18 @@ e abrir http://127.0.0.1:8642/
 - Cada consola descarrega o seu motor na primeira utilização (precisa de internet), depois fica em cache.
 - PS1: usar ficheiros únicos (.chd ou .pbp). Jogos .bin+.cue devem ser postos num .zip.
 - Os jogos têm de vir de cópias tuas (cartuchos/discos que tens) ou ser homebrew.
+
+## Ligar outro aparelho (sem passar pelo Dropbox)
+
+Definições › **Ligar outro aparelho** mostra um QR e um link (`…/#ligar=<refresh token em base64url>`).
+No aparelho novo: **Ler o QR do outro aparelho** (câmara, via `lib/jsQR.js`), colar o link, ou abrir o link diretamente.
+Todos os aparelhos ligados assim partilham a mesma ligação ao Dropbox:
+
+- **Desligar deste aparelho** só apaga a ligação localmente.
+- **Desligar todos os aparelhos** chama `/2/auth/token/revoke`, que invalida o refresh token em todos.
+
+O QR/link dá acesso à pasta da app: não o publicar.
+
+Bibliotecas incluídas em `lib/` (servidas pelo próprio site, sem CDN):
+- `qrcode.js`: qrcode-generator 1.4.4, Kazuhiko Arase, licença MIT.
+- `jsQR.js`: jsQR 1.4.0, cozmo, licença Apache-2.0.

@@ -58,9 +58,39 @@ const Nuvem = (() => {
     gravarLS('arcada.pkceCodigo', null);
   }
 
-  function sair() {
+  // Ligar outro aparelho sem passar pelo Dropbox: o aparelho já ligado passa a sua ligação (refresh token)
+  // num link/QR para a Arcada. Todos os aparelhos ligados assim partilham a mesma ligação.
+  function linkLigar() {
     const t = tokens();
-    if (t && !TESTE) fetch(API + '/2/auth/token/revoke', { method: 'POST', headers: { Authorization: 'Bearer ' + t.access } }).catch(() => {});
+    if (!t?.refresh) return null;
+    return REDIRECT + '#ligar=' + b64url(new TextEncoder().encode(t.refresh));
+  }
+  async function ligarComLink(texto) {
+    const m = String(texto || '').match(/#ligar=([A-Za-z0-9_-]+)/);
+    if (!m) throw new Error('Isto não é um link da Arcada para ligar aparelhos.');
+    let refresh;
+    try { refresh = new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))); }
+    catch (e) { throw new Error('O link está incompleto. Copia-o outra vez.'); }
+    try {
+      await pedirToken({ grant_type: 'refresh_token', refresh_token: refresh });
+    } catch (e) {
+      throw new Error(e.codigo === 'invalid_grant' ? 'Esta ligação já não é válida (alguém carregou em "Desligar todos os aparelhos"). Liga pelo Dropbox.' : e.message);
+    }
+  }
+  // Chamar ao abrir a app: liga se a página foi aberta com um link #ligar=…
+  async function tratarLinkLigar() {
+    if (!location.hash.startsWith('#ligar=')) return false;
+    const h = location.hash;
+    history.replaceState(null, '', location.pathname + location.search);   // o link não fica no histórico
+    await ligarComLink(h);
+    return true;
+  }
+
+  // todos = false: só esquece a ligação neste aparelho (os outros continuam ligados).
+  // todos = true: cancela a ligação no Dropbox, o que desliga todos os aparelhos que a partilham.
+  function sair(todos) {
+    const t = tokens();
+    if (todos && t && !TESTE) fetch(API + '/2/auth/token/revoke', { method: 'POST', headers: { Authorization: 'Bearer ' + t.access } }).catch(() => {});
     gravarLS('arcada.tokens', null);
     gravarLS('arcada.pastasOK', null);
   }
@@ -74,7 +104,7 @@ const Nuvem = (() => {
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { const e = new Error(d.error_description || d.error || 'Falha no login'); e.codigo = d.error; throw e; }
     gravarLS('arcada.tokens', JSON.stringify({
-      access: d.access_token, refresh: d.refresh_token || tokens()?.refresh, expira: Date.now() + ((d.expires_in || 14400) - 120) * 1000,
+      access: d.access_token, refresh: d.refresh_token || params.refresh_token || tokens()?.refresh, expira: Date.now() + ((d.expires_in || 14400) - 120) * 1000,
     }));
   }
 
@@ -261,6 +291,6 @@ const Nuvem = (() => {
   }
   const escreverJSON = (caminho, obj) => enviar(caminho, new Blob([JSON.stringify(obj, null, 1)], { type: 'application/json' }));
 
-  return { configurado, ligado, entrar, linkCodigo, confirmarCodigo, sair, tratarRetorno, prepararPastas, listar, item, itemPorId, link,
+  return { configurado, ligado, entrar, linkCodigo, confirmarCodigo, linkLigar, ligarComLink, tratarLinkLigar, sair, tratarRetorno, prepararPastas, listar, item, itemPorId, link,
     descarregar, descarregarItem, inicio, enviar, apagar, mover, lerJSON, escreverJSON, REDIRECT, WEB };
 })();

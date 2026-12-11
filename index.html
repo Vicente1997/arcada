@@ -257,6 +257,13 @@ function ecraEntrar(msg) {
     <h2>Os teus jogos vivem no Dropbox</h2>
     <p>Liga a tua conta Dropbox. A Arcada só tem acesso à pasta <b>Apps/Arcada</b>, onde ficam os jogos e os saves.</p>
     ${msg ? `<p style="color:var(--perigo)">${esc(msg)}</p>` : ''}
+    <div style="text-align:left;margin:4px 0 18px">
+      <p style="margin:0 0 10px"><b>Já tens a Arcada ligada noutro aparelho?</b> Lá, abre <b>Definições › Ligar outro aparelho</b> e lê o QR aqui. Não precisas de entrar no Dropbox.</p>
+      <button class="b prim" type="button" data-acao="lerQR" style="width:100%">Ler o QR do outro aparelho</button>
+      <div class="campo"><label for="linkLigar">Ou cola aqui o link que enviaste a ti próprio</label><input id="linkLigar" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…#ligar=…"></div>
+      <button class="b" type="button" data-acao="colarLink" style="width:100%;margin-top:10px">Ligar com o link</button>
+    </div>
+    <p class="dica" style="margin:0 0 12px">É a primeira vez? Liga pelo Dropbox:</p>
     ${INSTALADA ? '' : `<button class="b prim" type="button" data-acao="entrar" style="width:100%">Ligar o Dropbox</button>
     <p class="dica"><button type="button" data-acao="porCodigo" style="background:none;border:0;color:var(--acento);text-decoration:underline;font-size:13px;padding:0">Não dá? Liga com um código</button></p>`}
     <div id="porCodigo" ${INSTALADA ? '' : 'hidden'} style="text-align:left;margin-top:8px">
@@ -468,8 +475,77 @@ async function abrirDefinicoes() {
       ${pend ? `<button class="b" type="button" data-acao="enviarPend" style="width:100%;margin-top:12px">Enviar agora</button>` : ''}</div>
     <div class="sec"><h4>Conta</h4>
       <p>Ligado ao Dropbox. <a href="${esc(Nuvem.WEB)}" target="_blank" rel="noopener" style="color:var(--acento)">Abrir o Dropbox</a></p>
-      <button class="b perigo" type="button" data-acao="sair" style="width:100%;margin-top:12px">Desligar o Dropbox deste telemóvel</button></div>`);
+      <button class="b prim" type="button" data-acao="ligarOutro" style="width:100%;margin-top:12px">Ligar outro aparelho</button>
+      <button class="b perigo" type="button" data-acao="sair" style="width:100%;margin-top:12px">Desligar deste aparelho</button>
+      <button class="b perigo" type="button" data-acao="sairTodos" style="width:100%;margin-top:12px">Desligar todos os aparelhos</button>
+      <p class="dica">"Desligar todos" cancela a ligação no Dropbox: usa-o se perderes um aparelho ou se o QR/link for parar às mãos de alguém.</p></div>`);
 }
+
+// ---------- Ligar outro aparelho (QR / link) ----------
+function carregarScript(src) {
+  return new Promise((ok, falha) => {
+    if (document.querySelector(`script[src="${src}"]`)) return ok();
+    const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => falha(new Error('Sem internet para carregar ' + src));
+    document.head.appendChild(s);
+  });
+}
+
+async function abrirLigarOutro() {
+  const url = Nuvem.linkLigar();
+  if (!url) { aviso('Este aparelho não tem uma ligação que se possa passar. Desliga e volta a ligar pelo Dropbox.'); return; }
+  await carregarScript('lib/qrcode.js');
+  const q = qrcode(0, 'M'); q.addData(url); q.make();
+  abrirFolha(`<h3 style="margin:0 0 4px">Ligar outro aparelho</h3>
+    <p style="margin:0 0 12px">No aparelho novo, abre a Arcada e toca em <b>Ler o QR do outro aparelho</b>. Também podes apontar a câmara do iPhone, mas assim só fica ligado o Safari, não a app do ecrã principal.</p>
+    <div style="background:#fff;border-radius:14px;padding:12px;width:min(280px,72vw);margin:0 auto">${q.createSvgTag({ cellSize: 4, margin: 0, scalable: true })}</div>
+    <div class="acoes">
+      ${navigator.share ? `<button class="b" type="button" data-acao="partilharLigar">Enviar o link (para um PC sem câmara)</button>` : ''}
+      <button class="b" type="button" data-acao="copiarLigar">Copiar o link</button>
+    </div>
+    <p class="dica">Quem tiver este QR ou o link fica com acesso aos teus jogos e saves. Não o publiques e apaga a mensagem depois de o usares. Se escapar, usa <b>Desligar todos os aparelhos</b>.</p>`);
+}
+
+// Lê um QR com a câmara do aparelho (funciona na app instalada no iPhone e no PC com webcam).
+async function lerQR() {
+  let stream;
+  try {
+    await carregarScript('lib/jsQR.js');
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+  } catch (err) {
+    aviso(err.name === 'NotAllowedError' ? 'Sem acesso à câmara: autoriza nas definições, ou cola o link.' : 'Não consegui abrir a câmara: ' + (err.message || err));
+    return;
+  }
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;z-index:100;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px';
+  ov.innerHTML = `<video playsinline muted autoplay style="width:min(92vw,480px);max-height:65vh;border-radius:16px;object-fit:cover"></video>
+    <p style="color:#fff;margin:0;text-align:center">Aponta para o QR em <b>Definições › Ligar outro aparelho</b> no outro aparelho</p>
+    <button class="b" type="button" style="min-width:160px">Cancelar</button>`;
+  document.body.appendChild(ov);
+  const video = ov.querySelector('video'); video.srcObject = stream;
+  const cv = document.createElement('canvas'), ctx = cv.getContext('2d', { willReadFrequently: true });
+  let ativo = true;
+  const fechar = () => { ativo = false; stream.getTracks().forEach(t => t.stop()); ov.remove(); };
+  ov.querySelector('button').onclick = fechar;
+  const passo = async () => {
+    if (!ativo) return;
+    if (video.readyState >= 2 && video.videoWidth) {
+      const k = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+      cv.width = Math.round(video.videoWidth * k); cv.height = Math.round(video.videoHeight * k);
+      ctx.drawImage(video, 0, 0, cv.width, cv.height);
+      const r = jsQR(ctx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, { inversionAttempts: 'dontInvert' });
+      if (r?.data?.includes('#ligar=')) {
+        fechar();
+        try { await Nuvem.ligarComLink(r.data); ligadoNovo(); }
+        catch (err) { aviso(err.message || String(err)); }
+        return;
+      }
+    }
+    setTimeout(passo, 200);
+  };
+  passo();
+}
+
+function ligadoNovo() { erroSessao = false; aviso('Aparelho ligado ✓'); arrancar(); }
 
 // ---------- Importar (envia para o Dropbox) ----------
 async function importar(ficheiros) {
@@ -563,6 +639,13 @@ document.body.addEventListener('click', async e => {
     const b = e.target.closest('button'); b.disabled = true; b.textContent = 'A ligar…';
     try { await Nuvem.confirmarCodigo(codigo); erroSessao = false; arrancar(); }
     catch (err) { b.disabled = false; b.textContent = 'Ligar'; aviso(err.message || String(err)); }
+  } else if (e.target.closest('[data-acao=lerQR]')) {
+    lerQR();
+  } else if (e.target.closest('[data-acao=colarLink]')) {
+    const b = e.target.closest('button'); b.disabled = true;
+    try { await Nuvem.ligarComLink($('#linkLigar').value); ligadoNovo(); }
+    catch (err) { aviso(err.message || String(err)); }
+    finally { b.disabled = false; }
   } else if (e.target.closest('#main [data-acao=importar]')) {
     $('#fich').click();
   }
@@ -592,9 +675,20 @@ $('#folha').addEventListener('click', async e => {
 
   if (acao === 'limparCache') { await Cache.limpar(); emCache = await Cache.ids(); desenhar(); atualizarEspaco(); abrirDefinicoes(); aviso('Jogos apagados do telemóvel'); return; }
   if (acao === 'enviarPend') { await comEspera(async () => { const n = await Saves.enviarPendentes(); aviso(n ? `${n} enviados` : 'Ainda sem ligação'); }); abrirDefinicoes(); return; }
-  if (acao === 'sair') {
-    if (!b.classList.contains('confirmar')) { b.classList.add('confirmar'); b.textContent = 'Toca outra vez para desligar'; return; }
-    Nuvem.sair(); await Cache.limpar(); jogos = []; LS.gravar('arcada.lista', []); fecharFolha(); arrancar(); return;
+  if (acao === 'ligarOutro') { abrirLigarOutro(); return; }
+  if (acao === 'copiarLigar' || acao === 'partilharLigar') {
+    const url = Nuvem.linkLigar();
+    if (acao === 'partilharLigar' && navigator.share) { try { await navigator.share({ title: 'Ligar a Arcada', url }); } catch (err) {} return; }
+    try { await navigator.clipboard.writeText(url); aviso('Link copiado'); } catch (err) { prompt('Copia este link:', url); }
+    return;
+  }
+  if (acao === 'sair' || acao === 'sairTodos') {
+    if (!b.classList.contains('confirmar')) {
+      b.classList.add('confirmar');
+      b.textContent = acao === 'sair' ? 'Toca outra vez para desligar' : 'Toca outra vez: desliga TODOS os aparelhos';
+      return;
+    }
+    Nuvem.sair(acao === 'sairTodos'); await Cache.limpar(); jogos = []; LS.gravar('arcada.lista', []); fecharFolha(); arrancar(); return;
   }
 
   if (!atual) return;
@@ -675,11 +769,14 @@ function reduzirImagem(f) {
 }
 
 window.addEventListener('pageshow', e => { if (e.persisted && Nuvem.ligado()) sincronizar(); });
+// Link de ligação aberto com a Arcada já aberta neste browser: a página não recarrega, só muda o #.
+window.addEventListener('hashchange', () => { if (location.hash.startsWith('#ligar=')) arrancar(); });
 window.addEventListener('online', () => { if (Nuvem.ligado()) Saves.enviarPendentes(); });
 
 async function arrancar() {
   if (!Nuvem.configurado()) return ecraConfigurar();
   try {
+    if (await Nuvem.tratarLinkLigar()) aviso('Aparelho ligado ✓');
     await Nuvem.tratarRetorno();
   } catch (e) {
     return ecraEntrar(e.message || String(e));
